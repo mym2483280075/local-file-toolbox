@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "engines": {
+    "qpdf": {
+      "version": "12.4.3",
+      "license": "Apache-2.0",
+      "source": "https://github.com/qpdf/qpdf",
+      "networkAccess": "none",
+      "versionArgs": ["--version"],
+      "platforms": {
+        "win32-x64": {
+          "archiveUrl": "https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3-msvc64.zip",
+          "archiveSha256": "ca71e0cf021ba87613d791ac4c5ce735c10b6e21aee3ed1dae40a87f48cb7e30",
+          "executable": "qpdf-12.4.3-msvc64/bin/qpdf.exe",
+          "executableSha256": "7426cec9dcbbe47d828205c0ef8d2c67596e8dd52cf6295125cf627f94c98766"
+        }
+      }
+    },
+    "pdfcpu": {
+      "version": "0.16.4",
+      "license": "Apache-2.0",
+      "source": "https://github.com/pdfcpu/pdfcpu",
+      "networkAccess": "none",
+      "versionArgs": ["version"],
+      "offlineArgs": ["--conf", "disable", "--offline"],
+      "platforms": {
+        "win32-x64": {
+          "archiveUrl": "https://github.com/pdfcpu/pdfcpu/releases/download/v0.16.4/pdfcpu_0.16.4_Windows_x86_64.zip",
+          "archiveSha256": "faf6c51d6f54d96a8c1ad5beee02143460b8ae97bd9630cbab1a253adaa43558",
+          "executable": "pdfcpu_0.16.4_Windows_x86_64/pdfcpu.exe",
+          "executableSha256": "403350be7ddac66fa3d44ac62e936e06cfcbf77bef85fb5a9570eae3ed6486f4"
+        }
+      }
+    },
+    "pikepdf": {
+      "version": "10.18.4",
+      "license": "MPL-2.0",
+      "source": "https://github.com/pikepdf/pikepdf",
+      "networkAccess": "none",
+      "prefixArgs": ["{module}/workers/pikepdf_worker.py"],
+      "versionArgs": ["--version"],
+      "platforms": {
+        "win32-x64": {
+          "installer": "embedded-python",
+          "pythonVersion": "3.14.0",
+          "archiveUrl": "https://www.python.org/ftp/python/3.14.0/python-3.14.0-embed-amd64.zip",
+          "archiveSha256": "8d4d3590c10449d78aa4375f534e6d5f3027d67fdc362dd1a882279db6f90fdf",
+          "wheelUrl": "https://github.com/pikepdf/pikepdf/releases/download/v10.18.4/pikepdf-10.18.4-cp314-abi3-win_amd64.whl",
+          "wheelSha256": "af1a558cf963e23deaf113af2cf995d3eccb31f7f09ffb15c7997ecfe4f8b8ba",
+          "requirements": {
+            "pikepdf": "10.18.4",
+            "Pillow": "13.0.0",
+            "lxml": "6.2.1",
+            "packaging": "26.4"
+          },
+          "executable": "runtime/python.exe",
+          "executableSha256": "467014615a5255aca450ae88100dd2caf887da87657f00e3c2171ec44a685aec"
+        }
+      }
+    },
+    "ocrmypdf": {
+      "version": "17.15.1",
+      "license": "MPL-2.0",
+      "source": "https://github.com/ocrmypdf/OCRmyPDF",
+      "networkAccess": "none",
+      "prefixArgs": ["{module}/workers/ocr_runtime_worker.py"],
+      "versionArgs": ["--version"],
+      "dependencies": ["qpdf", "tesseract"],
+      "environment": {
+        "PATH": [
+          "{runtimeRoot}/tesseract",
+          "{runtimeRoot}/qpdf/qpdf-12.4.3-msvc64/bin",
+          "{inheritedPath}"
+        ],
+        "TESSDATA_PREFIX": "{runtimeRoot}/tesseract/tessdata",
+        "OMP_THREAD_LIMIT": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1"
+      },
+      "platforms": {
+        "win32-x64": {
+          "installer": "embedded-python",
+          "pythonVersion": "3.14.0",
+          "archiveUrl": "https://www.python.org/ftp/python/3.14.0/python-3.14.0-embed-amd64.zip",
+          "archiveSha256": "8d4d3590c10449d78aa4375f534e6d5f3027d67fdc362dd1a882279db6f90fdf",
+          "requirementsFile": "native-service/requirements/ocrmypdf-win32-x64-py314.txt",
+          "executable": "runtime/python.exe",
+          "executableSha256": "467014615a5255aca450ae88100dd2caf887da87657f00e3c2171ec44a685aec"
+        }
+      }
+    },
+    "tesseract": {
+      "version": "5.5.3",
+      "license": "Apache-2.0",
+      "source": "https://github.com/tesseract-ocr/tesseract",
+      "networkAccess": "none",
+      "versionArgs": ["--version"],
+      "platforms": {
+        "win32-x64": {
+          "installer": "sevenzip",
+          "archiveUrl": "https://github.com/tesseract-ocr/tesseract/releases/download/5.5.3/tesseract-ocr-w64-setup-5.5.3.20260724.exe",
+          "archiveSha256": "bee9e3434bd94fd65387d9be28cd467a41f61b1275383b55b0f59a1331270ae4",
+          "executable": "tesseract.exe",
+          "executableSha256": "c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420",
+          "languageAssets": [
+            {
+              "source": "public/ocr/lang/chi_sim.traineddata.gz",
+              "destination": "tessdata/chi_sim.traineddata",
+              "sha256": "3a8fa873833e14b940f02b7da65d1300fc09cc57c99bfe1fc55c1ba108c482b5",
+              "uncompressedSha256": "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730"
+            },
+            {
+              "source": "public/ocr/lang/eng.traineddata.gz",
+              "destination": "tessdata/eng.traineddata",
+              "sha256": "9bf11f95058d9dbffb389e1d20da36d8323e69faaaabdf6d057513c3105590c8",
+              "uncompressedSha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+            }
+          ]
+        }
+      }
+    },
+    "libvips": {
+      "version": "8.19.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/libvips/libvips",
+      "networkAccess": "none",
+      "versionArgs": ["--version"],
+      "environment": {
+        "PATH": ["{runtimeRoot}/libvips/vips-dev-8.19/bin", "{inheritedPath}"],
+        "VIPS_CONCURRENCY": "1"
+      },
+      "platforms": {
+        "win32-x64": {
+          "archiveUrl": "https://github.com/libvips/build-win64-mxe/releases/download/v8.19.0/vips-dev-x64-all-8.19.0.zip",
+          "archiveSha256": "93ec360ed025340fc50772a1cf708713c2b2f0031f79aaa56887073ec9ca49e9",
+          "executable": "vips-dev-8.19/bin/vips.exe",
+          "executableSha256": "342007164bd83a4f468d5bcd7c4db5eda63f9285c7ab4dc635a3a4a75710a5f9"
+        }
+      }
+    },
+    "opencv": {
+      "version": "5.1.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/opencv/opencv-python",
+      "networkAccess": "none",
+      "prefixArgs": ["{module}/workers/opencv_worker.py"],
+      "versionArgs": ["--version"],
+      "environment": {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1"
+      },
+      "platforms": {
+        "win32-x64": {
+          "installer": "embedded-python",
+          "pythonVersion": "3.14.0",
+          "archiveUrl": "https://www.python.org/ftp/python/3.14.0/python-3.14.0-embed-amd64.zip",
+          "archiveSha256": "8d4d3590c10449d78aa4375f534e6d5f3027d67fdc362dd1a882279db6f90fdf",
+          "requirementsFile": "native-service/requirements/opencv-win32-x64-py314.txt",
+          "executable": "runtime/python.exe",
+          "executableSha256": "467014615a5255aca450ae88100dd2caf887da87657f00e3c2171ec44a685aec"
+        }
+      }
+    }
+  }
+}

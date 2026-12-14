@@ -1,0 +1,12 @@
+qpdf version 12.4.3
+
+Copyright (c) 2005-2021 Jay Berkenbilt
+Copyright (c) 2022-2026 Jay Berkenbilt and Manfred Holger
+
+qpdf is licensed under the Apache License, Version 2.0.
+
+Versions of qpdf prior to version 7 were released under the terms of version
+2.0 of the Artistic License. At your option, you may continue to consider
+qpdf to be licensed under those terms.
+
+Source: https://github.com/qpdf/qpdf

@@ -1,0 +1,286 @@
+{
+  "name": "local-file-toolbox",
+  "private": true,
+  "version": "2.8.12",
+  "description": "Offline local document preparation and PDF toolbox.",
+  "author": "Local File Toolbox contributors",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/mym2483280075/local-file-toolbox#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mym2483280075/local-file-toolbox.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mym2483280075/local-file-toolbox/issues"
+  },
+  "type": "module",
+  "main": "desktop/runtime/main.mjs",
+  "scripts": {
+    "predev": "node scripts/generate-blog.mjs && node scripts/generate-static-tool-links.mjs",
+    "dev": "vite",
+    "build": "node scripts/generate-blog.mjs && node scripts/generate-static-tool-links.mjs && tsc && vite build && node scripts/enhance-seo-pages.mjs && node --max-old-space-size=3072 scripts/generate-i18n-pages.mjs && node scripts/generate-sitemap.mjs && node scripts/generate-security-headers.mjs && node scripts/apply-indexing-policy.mjs && node scripts/compress-static-assets.mjs && node scripts/seo-audit.mjs",
+    "build:b1": "node scripts/build-b1.mjs",
+    "sbom": "node scripts/generate-release-sbom.mjs",
+    "engines:fetch:native": "pwsh -NoLogo -NoProfile -File scripts/fetch-native-engines.ps1",
+    "native-service": "node native-service/cli.mjs",
+    "seo-audit": "node scripts/seo-audit.mjs",
+    "build:with-docs": "INCLUDE_DOCS=true npm run build && npm run docs:build && node scripts/include-docs-in-dist.js && node scripts/apply-indexing-policy.mjs && node scripts/compress-static-assets.mjs",
+    "build:gzip": "COMPRESSION_MODE=g npm run build",
+    "build:brotli": "COMPRESSION_MODE=b npm run build",
+    "build:original": "COMPRESSION_MODE=o npm run build",
+    "build:all": "COMPRESSION_MODE=all npm run build",
+    "build:production": "VITE_USE_CDN=true npm run build:with-docs",
+    "preview": "vite preview",
+    "obfuscate": "node scripts/build.mjs",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:run": "vitest run",
+    "test:toolbox": "node scripts/validate-toolbox.mjs",
+    "test:native-service": "pwsh -NoLogo -NoProfile -File scripts/test-native-service.ps1",
+    "test:desktop": "node --test desktop/test/*.test.mjs",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest watch",
+    "build:docker": "vite build",
+    "format": "prettier --write .",
+    "release": "node scripts/release.js patch",
+    "release:minor": "node scripts/release.js minor",
+    "release:major": "node scripts/release.js major",
+    "serve:simple": "SIMPLE_MODE=true npm run build && npm run preview -- --port 3000",
+    "serve": "npm run build && npm run preview -- --port 3000",
+    "package": "node scripts/package-dist.js",
+    "desktop": "electron desktop/main.mjs",
+    "desktop:runtime": "node scripts/build-desktop-runtime.mjs",
+    "desktop:smoke": "npm run desktop:runtime && electron desktop/runtime/main.mjs --smoke-report desktop/smoke-result.json",
+    "desktop:pack": "npm run build:b1 && npm run desktop:runtime && electron-builder --win dir",
+    "desktop:dist": "npm run build:b1 && npm run desktop:runtime && electron-builder --win nsis",
+    "desktop:release": "npm run build:b1 && npm run desktop:runtime && npm run sbom && electron-builder --win nsis --config desktop/electron-builder.release.mjs --publish never",
+    "release:stage": "node scripts/stage-update.mjs",
+    "release:verify": "pwsh -NoLogo -NoProfile -File scripts/check-release-artifacts.ps1 -WriteChecksums",
+    "docs:dev": "vitepress dev docs --port 5174",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:security": "eslint . --no-inline-config --rule 'no-unsanitized/method:error' --rule 'no-unsanitized/property:error' --rule 'security/detect-eval-with-expression:error'",
+    "security:codeql": "codeql database create ./codeql-db --language=javascript-typescript --source-root=. --overwrite --threads=0 && codeql database analyze ./codeql-db --format=sarif-latest --output=codeql-results.sarif --threads=0 codeql/javascript-queries:codeql-suites/javascript-security-extended.qls",
+    "security:codeql:quick": "codeql database analyze ./codeql-db --format=csv --output=codeql-results.csv --threads=0 codeql/javascript-queries:codeql-suites/javascript-security-extended.qls",
+    "security:patterns": "node scripts/security-patterns-check.mjs",
+    "security:audit": "npm audit --audit-level=high && npm run lint:security && npm run security:patterns",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.1",
+    "@types/blob-stream": "^0.1.33",
+    "@types/html2canvas": "^1.0.0",
+    "@types/pdfkit": "^0.17.5",
+    "@types/sortablejs": "^1.15.8",
+    "@types/utif": "^3.0.6",
+    "@vitejs/plugin-basic-ssl": "^2.1.4",
+    "@vitest/coverage-v8": "^4.0.18",
+    "@vitest/ui": "^4.0.18",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "0.25.0",
+    "eslint": "^10.0.2",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-security": "^4.0.0",
+    "globals": "^17.4.0",
+    "husky": "^9.1.7",
+    "jsdom": "^28.1.0",
+    "lint-staged": "^16.3.1",
+    "marked": "^16.4.2",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.56.1",
+    "vite": "^8.3.6",
+    "vite-plugin-handlebars": "^2.0.0",
+    "vite-plugin-node-polyfills": "^0.26.0",
+    "vitepress": "^1.6.4",
+    "vitest": "^4.0.18",
+    "vue": "^3.5.29"
+  },
+  "dependencies": {
+    "@fontsource/cedarville-cursive": "^5.2.7",
+    "@fontsource/dancing-script": "^5.2.8",
+    "@fontsource/dm-sans": "^5.2.8",
+    "@fontsource/great-vibes": "^5.2.8",
+    "@fontsource/kalam": "^5.2.8",
+    "@fontsource/lato": "^5.2.7",
+    "@fontsource/merriweather": "^5.2.11",
+    "@kenjiuno/msgreader": "^1.28.0",
+    "@matbee/libreoffice-converter": "^2.5.0",
+    "@mdit/plugin-abbr": "^1.1.3",
+    "@mdit/plugin-anchor": "^2.2.3",
+    "@mdit/plugin-dl": "^1.1.3",
+    "@mdit/plugin-emoji": "^1.2.3",
+    "@mdit/plugin-footnote": "^1.1.3",
+    "@mdit/plugin-ins": "^2.1.3",
+    "@mdit/plugin-katex-slim": "^1.1.4",
+    "@mdit/plugin-mark": "^2.1.3",
+    "@mdit/plugin-sub": "^1.1.3",
+    "@mdit/plugin-sup": "^1.1.3",
+    "@mdit/plugin-tasklist": "^1.1.4",
+    "@neslinesli93/qpdf-wasm": "^0.3.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@phosphor-icons/web": "^2.1.2",
+    "@retejs/lit-plugin": "^2.0.7",
+    "@tailwindcss/vite": "^4.2.1",
+    "@types/node-forge": "^1.3.14",
+    "@types/papaparse": "^5.5.2",
+    "archiver": "^7.0.1",
+    "bentopdf-pdfium": "file:vendor/bentopdf-pdfium/bentopdf-pdfium-3f6b6114b166.tgz",
+    "bentopdf-viewer": "file:vendor/bentopdf-viewer/bentopdf-viewer-3f6b6114b166.tgz",
+    "blob-stream": "^0.1.3",
+    "bwip-js": "^4.8.0",
+    "cropperjs": "^1.6.2",
+    "diff": "^8.0.3",
+    "dompurify": "^3.4.17",
+    "electron-updater": "6.8.12",
+    "fast-xml-parser": "^5.7.1",
+    "heic2any": "^0.0.4",
+    "highlight.js": "^11.12.0",
+    "html2canvas": "^1.4.1",
+    "hyper-compress-wasm": "file:vendor/hyper-compress-wasm/hyper-compress-wasm-1.0.3.tgz",
+    "i18next": "^25.8.13",
+    "i18next-browser-languagedetector": "^8.2.1",
+    "i18next-http-backend": "^4.0.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.2",
+    "jszip": "^3.10.1",
+    "katex": "^0.19.1",
+    "lit": "^3.3.2",
+    "lucide": "^0.575.0",
+    "markdown-it": "^15.0.3",
+    "markdown-it-table-of-contents": "^1.2.0",
+    "mermaid": "^12.2.0",
+    "microdiff": "^1.5.0",
+    "node-forge": "^1.4.0",
+    "papaparse": "^5.5.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.624",
+    "pdfkit": "^0.17.2",
+    "pixelmatch": "^7.1.0",
+    "postal-mime": "^2.7.3",
+    "rete": "^2.0.6",
+    "rete-area-plugin": "^2.1.5",
+    "rete-connection-plugin": "^2.0.5",
+    "rete-engine": "^2.1.1",
+    "rete-render-utils": "^2.0.3",
+    "sortablejs": "^1.15.7",
+    "tailwindcss": "^4.1.14",
+    "terser": "^5.46.0",
+    "tesseract.js": "^7.0.0",
+    "tiff": "^7.1.2",
+    "utif": "^3.1.0",
+    "vite-plugin-static-copy": "^3.2.0",
+    "wasm-vips": "^0.0.17",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zgapdfsigner": "^2.7.5"
+  },
+  "lint-staged": {
+    "*.{js,ts,mjs,cjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,html,css}": [
+      "prettier --write"
+    ]
+  },
+  "overrides": {
+    "uuid": "^14",
+    "node-forge": "^1.4.0",
+    "flatted": "^3.4.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "lodash-es": "^4.18.1",
+    "follow-redirects": "^1.15.11",
+    "esbuild": "$esbuild"
+  },
+  "build": {
+    "appId": "local.file.toolbox",
+    "productName": "文件工具箱",
+    "publish": null,
+    "artifactName": "local-file-toolbox-${version}-${arch}.${ext}",
+    "asar": true,
+    "compression": "normal",
+    "npmRebuild": false,
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/assets"
+    },
+    "files": [
+      "desktop/runtime/main.mjs",
+      "desktop/runtime/preload.cjs",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "dist",
+        "to": "web"
+      },
+      {
+        "from": "desktop/runtime/native-service",
+        "to": "native-service"
+      },
+      {
+        "from": "native-service/engines",
+        "to": "native-service/engines"
+      },
+      {
+        "from": "LICENSES",
+        "to": "LICENSES"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "SOURCE.md",
+        "to": "SOURCE.md"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSE",
+        "to": "ELECTRON_LICENSE.txt"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSES.chromium.html",
+        "to": "LICENSES.chromium.html"
+      },
+      {
+        "from": "src/tests/fixtures/sample.pdf",
+        "to": "smoke/sample.pdf"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/images/favicon-512x512.png",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "文件工具箱"
+    }
+  }
+}
