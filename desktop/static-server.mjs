@@ -44,7 +44,10 @@ export async function startStaticServer({ root }) {
   }
 
   const server = http.createServer((request, response) => {
-    void serveRequest(rootPath, request, response);
+    void serveRequest(rootPath, request, response).catch(() => {
+      if (!response.headersSent) response.writeHead(500);
+      if (!response.writableEnded) response.end();
+    });
   });
   server.on('clientError', (_error, socket) => {
     socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
@@ -85,32 +88,13 @@ async function serveRequest(rootPath, request, response) {
     response.end();
     return;
   }
-  const relative = pathname === '/' ? 'toolbox.html' : pathname.slice(1);
-  const target = path.resolve(rootPath, relative);
-  const fromRoot = path.relative(rootPath, target);
-  if (
-    fromRoot.startsWith('..') ||
-    path.isAbsolute(fromRoot) ||
-    fromRoot.includes('\0')
-  ) {
-    response.writeHead(403);
-    response.end();
-    return;
-  }
-
-  let fileStat;
-  try {
-    fileStat = await stat(target);
-  } catch (error) {
-    response.writeHead(error?.code === 'ENOENT' ? 404 : 500);
-    response.end();
-    return;
-  }
-  if (!fileStat.isFile()) {
+  const resolved = await resolveFile(rootPath, pathname);
+  if (!resolved) {
     response.writeHead(404);
     response.end();
     return;
   }
+  const { target, fileStat } = resolved;
 
   const extension = path.extname(target).toLowerCase();
   response.setHeader(
@@ -144,6 +128,65 @@ async function serveRequest(rootPath, request, response) {
     return;
   }
   createReadStream(target, range ?? undefined).pipe(response);
+}
+
+function isLocaleSegment(segment) {
+  const language = segment.split('-')[0].toLowerCase();
+  if (language.length < 2 || language.length > 3) return false;
+  if ([...language].some((character) => character < 'a' || character > 'z')) {
+    return false;
+  }
+  try {
+    return Intl.getCanonicalLocales(segment).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveFile(rootPath, pathname) {
+  const candidates = [];
+  const addCandidates = (relative) => {
+    if (!relative) return;
+    if (relative.endsWith('/')) {
+      candidates.push(`${relative}index.html`);
+      return;
+    }
+    candidates.push(relative);
+    if (!path.posix.extname(relative)) {
+      candidates.push(`${relative}.html`, `${relative}/index.html`);
+    }
+  };
+
+  const relative =
+    pathname === '/' ? 'toolbox.html' : pathname.replace(/^\/+/, '');
+  addCandidates(relative);
+
+  const slash = relative.indexOf('/');
+  const firstSegment = slash === -1 ? relative : relative.slice(0, slash);
+  if (isLocaleSegment(firstSegment)) {
+    const remainder = slash === -1 ? '' : relative.slice(slash + 1);
+    addCandidates(remainder || 'index.html');
+  }
+
+  for (const candidate of new Set(candidates)) {
+    if (candidate.includes('\0')) continue;
+    const target = path.resolve(rootPath, candidate);
+    const fromRoot = path.relative(rootPath, target);
+    if (
+      fromRoot.startsWith('..') ||
+      path.isAbsolute(fromRoot) ||
+      fromRoot.includes('\0')
+    ) {
+      continue;
+    }
+    try {
+      const fileStat = await stat(target);
+      if (fileStat.isFile()) return { target, fileStat };
+    } catch (error) {
+      if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
+    }
+  }
+  return null;
 }
 
 function setSecurityHeaders(response) {
