@@ -1,0 +1,109 @@
+name: Windows Release Candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollout_percentage:
+        description: Initial staged rollout percentage (0-100)
+        required: true
+        default: '0'
+        type: choice
+        options:
+          - '0'
+          - '5'
+          - '10'
+          - '25'
+          - '50'
+          - '100'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    environment: release
+    timeout-minutes: 90
+    env:
+      HUSKY: 0
+      SIMPLE_MODE: 'true'
+      LFT_PRODUCT_NAME: ${{ vars.LFT_PRODUCT_NAME }}
+      LFT_PUBLISHER_NAME: ${{ vars.LFT_PUBLISHER_NAME }}
+      LFT_UPDATE_URL: ${{ vars.LFT_UPDATE_URL }}
+      LFT_UPDATE_CHANNEL: ${{ vars.LFT_UPDATE_CHANNEL || 'latest' }}
+      LFT_SIGN_MODE: ${{ vars.LFT_SIGN_MODE || 'pfx' }}
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+      AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+      AZURE_TRUSTED_SIGNING_PROFILE: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          architecture: 'x64'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Install Electron binary
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+        run: node node_modules/electron/install.js
+
+      - name: Install 7-Zip
+        run: choco install 7zip.install -y --no-progress
+
+      - name: Fetch managed native engines
+        run: npm run engines:fetch:native -- -PythonExe (Get-Command python).Source -SevenZipExe "$env:ProgramFiles\7-Zip\7z.exe"
+
+      - name: Build signed release
+        run: npm run desktop:release
+
+      - name: Stage rollout
+        if: ${{ inputs.rollout_percentage != '100' }}
+        run: npm run release:stage -- --percentage ${{ inputs.rollout_percentage }} --write
+
+      - name: Create source archive
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          git archive --format=zip --output "release/local-file-toolbox-source-$version.zip" HEAD
+
+      - name: Verify release artifacts
+        run: npm run release:verify
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-file-toolbox-windows-x64
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/*.yml
+            release/*.zip
+            release/SHA256SUMS.txt
+            release/release-preflight.json
+            release/LICENSE
+            release/SOURCE.md
+            release/THIRD_PARTY_NOTICES.md
+            release/LICENSES/
+            release/sbom/
