@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "toolboxVersion": "0.1.0",
+  "tools": [
+    {
+      "id": "submission-prepare",
+      "title": "提交材料",
+      "description": "把 PDF 和图片按顺序整理成 A4 PDF，自动纠斜、OCR 并清理元数据。",
+      "url": "/submission-prepare.html",
+      "group": "pdf",
+      "category": "提交材料",
+      "tags": ["提交", "材料", "扫描", "PDF", "图片", "A4", "OCR", "纠斜"],
+      "accepts": ["pdf", "image", "multi"],
+      "offline": "ready",
+      "quick": true,
+      "order": 1,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "local-file-toolbox",
+        "creator": "local-file-toolbox contributors",
+        "repository": null,
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "pdf-compress",
+      "title": "压缩 PDF",
+      "description": "把 PDF 压缩到指定大小，例如 5 MB 或 1 MB。",
+      "url": "/target-size-pdf.html",
+      "group": "pdf",
+      "category": "PDF 优化",
+      "tags": ["变小", "瘦身", "减小", "compress", "目标大小", "5mb"],
+      "accepts": ["pdf"],
+      "offline": "ready",
+      "quick": true,
+      "order": 20,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "local-file-toolbox",
+        "creator": "local-file-toolbox contributors",
+        "repository": null,
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "pdf-merge",
+      "title": "合并 PDF",
+      "description": "把多个 PDF 按顺序合成一份文档。",
+      "url": "/merge-pdf.html",
+      "group": "pdf",
+      "category": "PDF 整理",
+      "tags": ["合并", "拼接", "combine", "merge"],
+      "accepts": ["pdf", "multi"],
+      "offline": "ready",
+      "quick": true,
+      "order": 10,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "office-to-pdf",
+      "title": "Office 转 PDF",
+      "description": "在本地把 Word、Excel 或 PowerPoint 文件转换为 PDF。",
+      "url": "/office-to-pdf.html",
+      "group": "pdf",
+      "category": "PDF 转换",
+      "tags": ["word", "excel", "powerpoint", "wps", "office", "转换"],
+      "accepts": ["document"],
+      "offline": "ready",
+      "quick": true,
+      "order": 30,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "pdf-to-jpg",
+      "title": "PDF 转图片",
+      "description": "把 PDF 页面导出为 JPG 图片，方便预览和分享。",
+      "url": "/pdf-to-jpg.html",
+      "group": "pdf",
+      "category": "PDF 转换",
+      "tags": ["jpg", "jpeg", "图片", "预览"],
+      "accepts": ["pdf"],
+      "offline": "ready",
+      "quick": true,
+      "order": 40,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "pdf-ocr",
+      "title": "OCR 文字识别",
+      "description": "识别扫描件或图片型 PDF 中的文字。",
+      "url": "/ocr-pdf.html",
+      "group": "pdf",
+      "category": "PDF 智能",
+      "tags": ["ocr", "扫描件", "文字识别", "提取"],
+      "accepts": ["pdf", "image"],
+      "offline": "ready",
+      "quick": true,
+      "order": 50,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "image-compress",
+      "title": "压缩图片",
+      "description": "批量缩小图片，并可继续送入长图拼接。",
+      "url": "/image-compress.html",
+      "group": "image",
+      "category": "图片",
+      "tags": ["图片", "压缩", "批量", "webp", "jpg", "png", "工作流"],
+      "accepts": ["image", "multi"],
+      "offline": "ready",
+      "quick": true,
+      "order": 10,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "local-file-toolbox",
+        "creator": "local-file-toolbox contributors",
+        "repository": null,
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "image-merge",
+      "title": "拼接图片",
+      "description": "拼成竖向长图、横向长图或宫格，并导出指定大小 PDF。",
+      "url": "/image-merge.html",
+      "group": "image",
+      "category": "图片",
+      "tags": ["拼图", "长截图", "长图", "宫格", "合并", "pdf", "工作流"],
+      "accepts": ["image", "multi"],
+      "offline": "ready",
+      "quick": true,
+      "order": 20,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "local-file-toolbox",
+        "creator": "local-file-toolbox contributors",
+        "repository": null,
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "image-to-pdf",
+      "title": "图片转 PDF",
+      "description": "把多张图片整理并导出为 PDF 文档。",
+      "url": "/image-to-pdf.html",
+      "group": "image",
+      "category": "图片",
+      "tags": ["图片", "jpg", "pdf", "转换"],
+      "accepts": ["image", "multi"],
+      "offline": "ready",
+      "quick": true,
+      "order": 30,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": false
+      }
+    },
+    {
+      "id": "bentopdf",
+      "title": "核心工具列表",
+      "description": "查看当前 B1 构建支持的全部核心 PDF 工具。",
+      "url": "/index.html",
+      "group": "pdf",
+      "category": "全部工具",
+      "tags": ["全部", "完整", "bentopdf", "更多"],
+      "accepts": ["pdf", "image"],
+      "offline": "ready",
+      "quick": true,
+      "order": 90,
+      "apiVersion": 1,
+      "enabled": true,
+      "source": {
+        "project": "BentoPDF",
+        "creator": "alam00000 and BentoPDF contributors",
+        "repository": "https://github.com/alam00000/bentopdf",
+        "license": "AGPL-3.0-only",
+        "modified": true
+      }
+    }
+  ]
+}

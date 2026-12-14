@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>提交材料 - 文件工具箱</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #111827;
+        --panel: #1f2937;
+        --line: #374151;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --accent: #818cf8;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --danger: #fca5a5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      a {
+        color: var(--accent);
+      }
+      .page {
+        width: min(960px, calc(100% - 32px));
+        margin: auto;
+        padding: 28px 0 60px;
+      }
+      header {
+        margin-bottom: 22px;
+      }
+      h1 {
+        margin: 4px 0 8px;
+        font-size: clamp(26px, 4vw, 40px);
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+        margin-top: 16px;
+      }
+      #drop-zone {
+        border: 2px dashed #4b5563;
+        text-align: center;
+        padding: 32px 20px;
+        cursor: pointer;
+      }
+      #drop-zone.drag {
+        border-color: var(--accent);
+        background: #252f45;
+      }
+      #file-input {
+        display: none;
+      }
+      .notice {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #111827;
+        color: var(--muted);
+      }
+      .notice.ok {
+        color: var(--ok);
+      }
+      .notice.error {
+        color: var(--danger);
+      }
+      #queue {
+        display: grid;
+        gap: 8px;
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .queue-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+        background: #374151;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .queue-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 650;
+      }
+      .queue-meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .queue-actions {
+        display: flex;
+        gap: 5px;
+      }
+      button,
+      select,
+      input[type='number'] {
+        font: inherit;
+        color: var(--text);
+        background: #374151;
+        border: 1px solid #4b5563;
+        border-radius: 9px;
+        padding: 8px 11px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button.primary {
+        background: #4f46e5;
+        border-color: #6366f1;
+        font-weight: 700;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .settings {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 16px;
+      }
+      label.field {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        color: #d1d5db;
+        font-weight: 650;
+      }
+      .field-title {
+        min-height: 24px;
+      }
+      label.field small {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .custom-paper,
+      .target-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+      }
+      .custom-paper {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .custom-paper input,
+      .target-row input,
+      .target-row select {
+        width: 100%;
+        min-width: 0;
+      }
+      .checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 18px;
+      }
+      .checks label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .hint {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      #status {
+        min-height: 24px;
+        margin-top: 14px;
+        color: var(--muted);
+      }
+      .progress-wrap {
+        margin-top: 12px;
+      }
+      .progress-wrap progress {
+        width: 100%;
+        height: 10px;
+        accent-color: var(--accent);
+      }
+      .progress-label {
+        min-height: 20px;
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #result {
+        border-color: #2563eb;
+      }
+      .result-title {
+        color: var(--ok);
+        font-size: 20px;
+        font-weight: 750;
+        margin-bottom: 10px;
+      }
+      .report-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .report-item {
+        background: #111827;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .report-item strong {
+        display: block;
+        color: #e5e7eb;
+      }
+      .report-item span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .warning {
+        color: var(--warn);
+      }
+      @media (max-width: 620px) {
+        .panel {
+          padding: 15px;
+        }
+        .queue-row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <a href="/toolbox.html">← 返回工具箱</a>
+        <h1>提交材料</h1>
+        <p>
+          把 PDF 和 JPG、PNG、WebP 图片按顺序整理成目标纸张大小的
+          PDF，自动裁边、 透视校正、去阴影、纠斜和中英文
+          OCR，并生成本地质检报告。
+        </p>
+      </header>
+
+      <section class="panel">
+        <input
+          id="file-input"
+          type="file"
+          accept=".pdf,application/pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          multiple
+        />
+        <div id="drop-zone" tabindex="0" role="button">
+          <strong>拖入材料，或点击选择文件</strong>
+          <p>最多 100 个文件；处理顺序与下方队列一致。</p>
+        </div>
+        <div id="availability" class="notice">正在检测本机处理引擎…</div>
+        <ol id="queue"></ol>
+      </section>
+
+      <section class="panel">
+        <div class="settings">
+          <label class="field">
+            <span class="field-title">输出清晰度</span>
+            <select id="dpi">
+              <option value="150">150 DPI（较小）</option>
+              <option value="200" selected>200 DPI（推荐）</option>
+              <option value="300">300 DPI（清晰）</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-title">目标纸张</span>
+            <select id="paper-preset">
+              <option value="a4">A4 纵向（210 × 297 mm）</option>
+              <option value="a4-landscape">A4 横向（297 × 210 mm）</option>
+              <option value="letter">Letter 纵向（215.9 × 279.4 mm）</option>
+              <option value="letter-landscape">
+                Letter 横向（279.4 × 215.9 mm）
+              </option>
+              <option value="custom">自定义尺寸</option>
+            </select>
+          </label>
+          <label id="custom-paper-field" class="field hidden">
+            <span class="field-title">自定义纸张宽度和高度（毫米）</span>
+            <span class="custom-paper">
+              <input
+                id="page-width"
+                type="number"
+                min="50"
+                max="1000"
+                step="0.1"
+                value="210"
+                aria-label="纸张宽度（毫米）"
+              />
+              <input
+                id="page-height"
+                type="number"
+                min="50"
+                max="1000"
+                step="0.1"
+                value="297"
+                aria-label="纸张高度（毫米）"
+              />
+            </span>
+            <small>范围 50–1000 mm，可宽于高度形成横向页面。</small>
+          </label>
+          <label class="field">
+            <span class="field-title">页边距（毫米）</span>
+            <input id="margin" type="number" min="5" max="30" value="10" />
+            <small>图片会保持比例并居中放入目标纸张白页。</small>
+          </label>
+          <label class="field">
+            <span class="field-title">目标文件大小（可选）</span>
+            <span class="target-row">
+              <input
+                id="target-size"
+                type="number"
+                min="0"
+                max="2048"
+                step="0.1"
+                value="0"
+              />
+              <select id="target-unit">
+                <option value="MB">MB</option>
+                <option value="KB">KB</option>
+              </select>
+            </span>
+            <small
+              >0 表示不限制；只做不丢文字层的优化，未达标会明确提示。</small
+            >
+          </label>
+          <label class="field">
+            <span class="field-title">输出文件名</span>
+            <input
+              id="output-base"
+              type="text"
+              maxlength="120"
+              value="提交材料"
+            />
+            <small>质检报告使用同一文件名并追加 `-QA`。</small>
+          </label>
+        </div>
+        <div class="checks">
+          <label><input id="crop" type="checkbox" checked /> 自动裁边</label>
+          <label
+            ><input id="perspective" type="checkbox" checked /> 透视校正</label
+          >
+          <label
+            ><input id="remove-shadow" type="checkbox" checked /> 去阴影</label
+          >
+          <label
+            ><input id="normalize-pdf" type="checkbox" checked /> 扫描型 PDF
+            页面归一化</label
+          >
+          <label
+            ><input id="deskew" type="checkbox" checked /> 自动纠斜图片</label
+          >
+          <label><input id="ocr" type="checkbox" checked /> 中英文 OCR</label>
+          <label
+            ><input id="append-date" type="checkbox" checked />
+            文件名追加日期</label
+          >
+        </div>
+        <p class="hint">
+          PDF 含可提取文字时整份保留，避免丢失文字层；纯图片型 PDF
+          才会逐页重建为目标纸张。透视校正需要开启自动裁边。
+        </p>
+        <div class="actions">
+          <button id="process" class="primary" disabled>开始整理</button>
+          <button id="retry" class="hidden" type="button">重试整理</button>
+          <button id="clear" type="button" disabled>清空材料</button>
+        </div>
+        <div id="status" role="status" aria-live="polite"></div>
+        <div id="progress-wrap" class="progress-wrap hidden">
+          <progress id="progress" max="100" value="0"></progress>
+          <div id="progress-label" class="progress-label"></div>
+        </div>
+      </section>
+
+      <section id="result" class="panel hidden">
+        <div class="result-title">提交材料已生成</div>
+        <p id="result-summary"></p>
+        <div id="report-grid" class="report-grid"></div>
+        <div class="actions">
+          <button id="download" class="primary" type="button">
+            选择位置并保存 PDF
+          </button>
+          <button id="save-report-json" type="button">保存质检 JSON</button>
+          <button id="save-report-pdf" type="button">保存质检 PDF</button>
+          <button id="save-all" type="button">保存全部到文件夹</button>
+          <button id="restart" type="button">整理另一份</button>
+        </div>
+      </section>
+    </main>
+
+    <script
+      type="module"
+      src="/src/js/logic/submission-prepare-page.ts"
+    ></script>
+  </body>
+</html>

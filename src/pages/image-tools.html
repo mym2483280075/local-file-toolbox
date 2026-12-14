@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="bento-image-tools" content="v1">
+  <title>图片处理 - 工具箱</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f172a; --panel:#1f2937; --line:#374151; --text:#f8fafc; --muted:#94a3b8; --accent:#818cf8; }
+    * { box-sizing: border-box; }
+    html, body { height:100%; }
+    body { margin:0; overflow:hidden; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { height:74px; display:flex; align-items:center; gap:18px; padding:0 22px; border-bottom:1px solid var(--line); background:#111827; }
+    .back { color:var(--accent); text-decoration:none; white-space:nowrap; }
+    h1 { margin:0; font-size:20px; white-space:nowrap; }
+    .tabs { display:flex; gap:7px; margin-left:auto; }
+    .tab { border:1px solid var(--line); border-radius:9px; background:#1f2937; color:#cbd5e1; padding:8px 14px; font:inherit; cursor:pointer; }
+    .tab[aria-selected="true"] { background:#4f46e5; border-color:#6366f1; color:#fff; font-weight:700; }
+    .frame-wrap { height:calc(100% - 74px); background:#111827; }
+    iframe { display:block; width:100%; height:100%; border:0; background:#111827; }
+    .hidden { display:none !important; }
+    .self-test { margin-left:12px; color:var(--muted); font-size:13px; }
+    @media (max-width:640px) {
+      header { height:auto; min-height:112px; flex-wrap:wrap; align-content:center; padding:10px 14px; }
+      h1 { display:none; }
+      .tabs { width:100%; margin-left:0; }
+      .tab { flex:1; }
+      .frame-wrap { height:calc(100% - 112px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back" href="/toolbox.html">← 工具箱</a>
+    <h1>图片处理</h1>
+    <div class="tabs" role="tablist" aria-label="图片处理方式">
+      <button id="tab-compress" class="tab" type="button" role="tab" aria-selected="true" aria-controls="frame-compress">批量压缩</button>
+      <button id="tab-merge" class="tab" type="button" role="tab" aria-selected="false" aria-controls="frame-merge">多图拼合</button>
+    </div>
+    <span id="self-test" class="self-test" role="status" aria-live="polite"></span>
+  </header>
+
+  <div class="frame-wrap">
+    <iframe id="frame-compress" title="批量压缩图片" src="/image-compress.html?embedded=1"></iframe>
+    <iframe id="frame-merge" title="多图拼合" data-src="/image-merge.html?embedded=1" class="hidden"></iframe>
+  </div>
+
+  <script>
+    const tabs = {
+      compress: {
+        button: document.getElementById('tab-compress'),
+        frame: document.getElementById('frame-compress')
+      },
+      merge: {
+        button: document.getElementById('tab-merge'),
+        frame: document.getElementById('frame-merge')
+      }
+    };
+    const selfTestLabel = document.getElementById('self-test');
+
+    function ensureLoaded(view) {
+      const item = tabs[view];
+      if (!item.frame.src && item.frame.dataset.src) {
+        item.frame.src = item.frame.dataset.src;
+      }
+    }
+
+    function activate(view, updateUrl = true) {
+      for (const [name, item] of Object.entries(tabs)) {
+        const active = name === view;
+        item.button.setAttribute('aria-selected', String(active));
+        item.button.tabIndex = active ? 0 : -1;
+        item.frame.classList.toggle('hidden', !active);
+      }
+      ensureLoaded(view);
+      if (updateUrl) {
+        const url = new URL(location.href);
+        url.searchParams.set('tab', view);
+        history.replaceState(null, '', url);
+      }
+    }
+
+    for (const [name, item] of Object.entries(tabs)) {
+      item.button.addEventListener('click', () => activate(name));
+      item.button.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const names = Object.keys(tabs);
+        const current = names.indexOf(name);
+        const next = event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? names.length - 1
+            : (current + (event.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length;
+        activate(names[next]);
+        tabs[names[next]].button.focus();
+      });
+    }
+
+    async function runSelfTest() {
+      try {
+        ensureLoaded('merge');
+        let passed = false;
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const compressTitle = tabs.compress.frame.contentDocument?.title || '';
+          const mergeTitle = tabs.merge.frame.contentDocument?.title || '';
+          if (compressTitle.includes('批量压缩图片') && mergeTitle.includes('多图拼合')) {
+            passed = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        document.documentElement.dataset.imageToolsSelfTest = passed ? 'pass' : 'fail';
+        selfTestLabel.textContent = passed ? '模块自检通过' : '模块自检失败';
+      } catch {
+        document.documentElement.dataset.imageToolsSelfTest = 'fail';
+        selfTestLabel.textContent = '模块自检失败';
+      }
+    }
+
+    const requestedTab = new URLSearchParams(location.search).get('tab');
+    if (requestedTab === 'merge') activate('merge', false);
+    if (new URLSearchParams(location.search).has('selftest')) runSelfTest();
+  </script>
+</body>
+</html>
