@@ -1,0 +1,2 @@
+# OCR runtime assets are validated byte-for-byte during the B1 build.
+public/ocr/** -text
