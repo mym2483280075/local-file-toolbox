@@ -110,7 +110,7 @@ NSIS 安装包输出到 `release/local-file-toolbox-2.8.12-x64.exe`。
 - 上游提交：`f1d685bcf607c904f0c6fb385e8048974a2bc8b0`
 - 完整来源记录：[SOURCE.md](SOURCE.md)
 - 第三方组件与许可证：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-- 上游 README 存档：[docs/UPSTREAM_BENTOPDF_README.md](docs/UPSTREAM_BENTOPDF_README.md)
+- 上游 README 存档：[docs/UPSTREAM_BENTOPDF_README.txt](docs/UPSTREAM_BENTOPDF_README.txt)
 
 本项目使用自己的产品名称和品牌，不将上游名称或 Logo 作为本项目标识。
 

@@ -8,7 +8,7 @@
 - 提交：`f1d685bcf607c904f0c6fb385e8048974a2bc8b0`
 - 许可证：AGPL-3.0-only
 
-上游 README 保存在 [docs/UPSTREAM_BENTOPDF_README.md](docs/UPSTREAM_BENTOPDF_README.md)。
+上游 README 保存在 [docs/UPSTREAM_BENTOPDF_README.txt](docs/UPSTREAM_BENTOPDF_README.txt)。
 
 ## 当前修改
 
