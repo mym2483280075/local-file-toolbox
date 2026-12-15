@@ -29,6 +29,7 @@ const BODY_LIMIT = 64 * 1024;
 const DEFAULT_MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 const MAX_SUBMISSION_RASTER_PAGES = 500;
 const MAX_PDF_INSPECT_PAGES = 2000;
+const WINDOWS_INVALID_FILENAME_CHARACTERS = /[<>:"/\\|?*\u0000-\u001f]/;
 const RESERVED_WINDOWS_NAMES = new Set([
   'con',
   'prn',
@@ -36,7 +37,14 @@ const RESERVED_WINDOWS_NAMES = new Set([
   'nul',
   ...Array.from({ length: 9 }, (_, index) => `com${index + 1}`),
   ...Array.from({ length: 9 }, (_, index) => `lpt${index + 1}`),
+  'com¹',
+  'com²',
+  'com³',
+  'lpt¹',
+  'lpt²',
+  'lpt³',
 ]);
+const PDF_HEADER = Buffer.from('%PDF-');
 const RETRYABLE = new Set(['failed', 'cancelled', 'interrupted']);
 const MEDIA_TYPES = Object.freeze({
   '.pdf': { kind: 'pdf', mimeType: 'application/pdf' },
@@ -416,7 +424,7 @@ export async function createEngineService({
       outputName = normalizeOutputName(
         body.outputName ??
           deriveOutputName(
-            inputs[0].path,
+            inputs[0].originalName ?? inputs[0].path,
             definition.defaultSuffix,
             outputExtension
           ),
@@ -484,12 +492,19 @@ export async function createEngineService({
     ) {
       await rm(task.result.file.path, { force: true }).catch(() => {});
     }
-    for (const input of task.request.inputs) {
-      if (input.source === 'upload' && isTaskId(input.uploadId)) {
-        await deleteManagedUploadFiles(input.uploadId).catch(() => {});
+    const uploadIds = new Set(
+      task.request.inputs
+        .filter(
+          (input) => input.source === 'upload' && isTaskId(input.uploadId)
+        )
+        .map((input) => input.uploadId)
+    );
+    await taskManager.delete(id);
+    for (const uploadId of uploadIds) {
+      if (!taskManager.isUploadReferenced(uploadId)) {
+        await deleteManagedUploadFiles(uploadId).catch(() => {});
       }
     }
-    await taskManager.delete(id);
   }
 
   async function findUploadFiles(id) {
@@ -564,17 +579,25 @@ export async function createEngineService({
     const task = await getTaskOrThrow(id);
     if (task.status === 'queued') {
       removeQueuedTask(task.id);
-      return taskManager.update(task.id, {
+      const cancelled = await taskManager.updateIf(task.id, ['queued'], {
         status: 'cancelled',
         finishedAt: new Date().toISOString(),
       });
+      if (cancelled) return cancelled;
+      const current = await getTaskOrThrow(id);
+      if (current.status === 'cancelled') return current;
+      if (current.status === 'running') return cancelRunningTask(current);
+      if (current.status === 'cancelling') return current;
+      throw new ServiceError(
+        'TASK_NOT_CANCELLABLE',
+        `Task cannot be cancelled from status ${current.status}.`,
+        409
+      );
     }
     if (task.status === 'running') {
-      const updated = await taskManager.update(task.id, {
-        status: 'cancelling',
-      });
-      activeTask?.controller.abort();
-      return updated;
+      const updated = await cancelRunningTask(task);
+      if (updated) return updated;
+      return getTaskOrThrow(id);
     }
     if (task.status === 'cancelling') return task;
     throw new ServiceError(
@@ -582,6 +605,15 @@ export async function createEngineService({
       `Task cannot be cancelled from status ${task.status}.`,
       409
     );
+  }
+
+  async function cancelRunningTask(task) {
+    const updated = await taskManager.updateIf(task.id, ['running'], {
+      status: 'cancelling',
+    });
+    if (!updated) return null;
+    if (activeTask?.id === task.id) activeTask.controller.abort();
+    return updated;
   }
 
   async function retryTask(id) {
@@ -644,7 +676,18 @@ export async function createEngineService({
     response.setHeader('Content-Length', String(fileStat.size));
     response.setHeader('Content-Disposition', contentDisposition(filename));
     response.writeHead(200);
-    createReadStream(resultPath).pipe(response);
+    pipeFileResponse(resultPath, response);
+  }
+
+  function pipeFileResponse(filePath, response) {
+    const stream = createReadStream(filePath);
+    stream.once('error', () => {
+      if (!response.destroyed) response.destroy();
+    });
+    response.once('close', () => {
+      stream.destroy();
+    });
+    stream.pipe(response);
   }
 
   function enqueueTask(id) {
@@ -680,7 +723,7 @@ export async function createEngineService({
   }
 
   async function executeTask(task, signal) {
-    await taskManager.update(task.id, {
+    const runningTask = await taskManager.updateIf(task.id, ['queued'], {
       status: 'running',
       attempts: task.attempts + 1,
       startedAt: new Date().toISOString(),
@@ -691,6 +734,7 @@ export async function createEngineService({
         message: '正在准备本机任务。',
       },
     });
+    if (!runningTask) return;
     const updateProgress = (progress) =>
       taskManager.update(task.id, { progress });
 
@@ -698,6 +742,7 @@ export async function createEngineService({
     const inputKind = definition.inputKind ?? 'pdf';
     let temporaryOutput = null;
     let outputPath = null;
+    let committedOutput = null;
     try {
       const inputs = [];
       const workflowInputs = [];
@@ -790,9 +835,7 @@ export async function createEngineService({
                   options: task.request.options,
                   signal,
                 });
-      if (signal.aborted) {
-        throw new ServiceError('CANCELLED', 'Task was cancelled.', 409);
-      }
+      throwIfCancelled(signal);
 
       let result;
       if (outputPath) {
@@ -815,13 +858,21 @@ export async function createEngineService({
         if (outputKind === 'pdf') {
           await verifyPdfOutput(engineManager, outputPath.temporary, signal);
         }
+        throwIfCancelled(signal);
         const sha256 = await hashFile(outputPath.temporary);
+        throwIfCancelled(signal);
         const finalPath = await commitOutputAtomically(
           outputPath.temporary,
           outputPath.directory,
           outputPath.requestedName
         );
         temporaryOutput = null;
+        committedOutput = finalPath;
+        if (signal.aborted) {
+          await rm(committedOutput, { force: true }).catch(() => {});
+          committedOutput = null;
+          throw new ServiceError('CANCELLED', 'Task was cancelled.', 409);
+        }
         result = {
           type: 'file',
           file: {
@@ -862,6 +913,9 @@ export async function createEngineService({
         },
       });
     } catch (error) {
+      if (committedOutput) {
+        await rm(committedOutput, { force: true }).catch(() => {});
+      }
       if (temporaryOutput) {
         await rm(temporaryOutput, { force: true }).catch(() => {});
       }
@@ -1062,6 +1116,19 @@ class TaskManager {
     return clone(updated);
   }
 
+  async updateIf(id, expectedStatuses, patch) {
+    const current = this.tasks.get(id);
+    if (!current || !expectedStatuses.includes(current.status)) return null;
+    const updated = {
+      ...current,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    this.tasks.set(id, updated);
+    await this.save(updated);
+    return clone(updated);
+  }
+
   isUploadReferenced(uploadId) {
     for (const task of this.tasks.values()) {
       if (
@@ -1165,7 +1232,7 @@ async function resolveTaskInput(inputPath, roots, inputKind) {
   }
   const handle = await open(resolved, 'r');
   try {
-    const signature = Buffer.alloc(12);
+    const signature = Buffer.alloc(extension === '.pdf' ? 1024 : 12);
     await handle.read(signature, 0, signature.length, 0);
     if (!hasMediaSignature(extension, signature)) {
       throw new ServiceError(
@@ -1186,8 +1253,21 @@ async function resolveTaskInput(inputPath, roots, inputKind) {
   };
 }
 
-async function resolveExistingFile(filePath, roots, label) {
-  const resolved = await realpath(filePath).catch(() => null);
+async function resolveExistingFile(
+  filePath,
+  roots,
+  label,
+  runtime = {
+    platform: process.platform,
+    realpath,
+    lstat,
+  }
+) {
+  const resolveRealPath = runtime.realpath ?? realpath;
+  const readLinkStat = runtime.lstat ?? lstat;
+  const platform = runtime.platform ?? process.platform;
+  const requested = path.resolve(filePath);
+  const resolved = await resolveRealPath(requested).catch(() => null);
   if (!resolved) {
     throw new ServiceError('FILE_NOT_FOUND', `${label} does not exist.`, 404);
   }
@@ -1195,14 +1275,42 @@ async function resolveExistingFile(filePath, roots, label) {
   if (!fileStat.isFile()) {
     throw new ServiceError('NOT_A_FILE', `${label} is not a file.`);
   }
-  if (!roots.some((root) => isWithin(root, resolved))) {
+  let allowed = roots.some((root) => isWithin(root, resolved));
+  let canonicalPath = resolved;
+  if (!allowed && platform === 'win32') {
+    const [parentRealPath, requestedStat] = await Promise.all([
+      resolveRealPath(path.dirname(requested)).catch(() => null),
+      readLinkStat(requested).catch(() => null),
+    ]);
+    for (const root of roots) {
+      const currentRoot =
+        (await resolveRealPath(root).catch(() => null)) ?? root;
+      const lexicalMatch = isWithin(root, requested);
+      if (
+        (lexicalMatch &&
+          parentRealPath &&
+          isWithin(currentRoot, parentRealPath) &&
+          requestedStat &&
+          !requestedStat.isSymbolicLink()) ||
+        isWithin(currentRoot, resolved)
+      ) {
+        // Windows can redirect an individual file (for example through EFS or
+        // packaged-app virtualization) even when its parent directory keeps
+        // the normal path. Keep using the root-aligned path for sandbox ACLs.
+        allowed = true;
+        canonicalPath = lexicalMatch ? requested : resolved;
+        break;
+      }
+    }
+  }
+  if (!allowed) {
     throw new ServiceError(
       'PATH_OUTSIDE_ROOT',
       `${label} is outside the configured input roots.`,
       403
     );
   }
-  return resolved;
+  return canonicalPath;
 }
 
 function isWithin(root, target) {
@@ -1242,7 +1350,7 @@ function normalizeOutputName(name, outputExtension = '.pdf') {
     !trimmed ||
     trimmed !== name ||
     path.basename(trimmed) !== trimmed ||
-    trimmed.includes('\0') ||
+    WINDOWS_INVALID_FILENAME_CHARACTERS.test(trimmed) ||
     trimmed.endsWith('.') ||
     trimmed.endsWith(' ') ||
     RESERVED_WINDOWS_NAMES.has(trimmed.split('.')[0].toLowerCase()) ||
@@ -1365,6 +1473,13 @@ async function prepareSubmissionWorkflow({
             );
           }
           if (sourcePageCount > MAX_PDF_INSPECT_PAGES) {
+            if (inputs.length > 1) {
+              throw new ServiceError(
+                'STRUCTURED_PDF_MERGE_UNSAFE',
+                `PDF exceeds the ${MAX_PDF_INSPECT_PAGES}-page inspection limit, so its document-level structures cannot be verified for a safe merge. Submit it alone.`,
+                400
+              );
+            }
             normalizedPdfs.push(inputPath);
             pdfReports.push({
               name: inputRecord.originalName,
@@ -1885,7 +2000,12 @@ async function packageBookmarkSplit({
   }
 
   const splitPages = [];
-  collectBookmarkSplitPages(parsed.outlines, options.level, 1, splitPages);
+  collectBookmarkSplitPages(
+    parsed.outlines,
+    options.level,
+    options.pageCount,
+    splitPages
+  );
   const sorted = [...new Set(splitPages)].sort((a, b) => a - b);
   if (sorted.length === 0) {
     throw new ServiceError(
@@ -1931,17 +2051,31 @@ async function packageBookmarkSplit({
   };
 }
 
-function collectBookmarkSplitPages(outlines, level, depth, result) {
-  if (!Array.isArray(outlines)) return;
-  for (const outline of outlines) {
-    if (
-      (level === 'all' || depth === level) &&
-      Number.isSafeInteger(outline.destpageposfrom1) &&
-      outline.destpageposfrom1 > 1
-    ) {
-      result.push(outline.destpageposfrom1 - 1);
+function collectBookmarkSplitPages(outlines, level, pageCount, result) {
+  const stack = [{ nodes: outlines, depth: 1 }];
+  while (stack.length > 0) {
+    const { nodes, depth } = stack.pop();
+    if (!Array.isArray(nodes)) continue;
+    for (const outline of nodes) {
+      if (!outline || typeof outline !== 'object') continue;
+      const destination = outline.destpageposfrom1;
+      if (
+        (level === 'all' || depth === level) &&
+        Number.isSafeInteger(destination)
+      ) {
+        if (destination > pageCount) {
+          throw new ServiceError(
+            'INVALID_BOOKMARKS',
+            'Bookmark destinations exceed the PDF page count.',
+            409
+          );
+        }
+        if (destination > 1) result.push(destination - 1);
+      }
+      if (Array.isArray(outline.kids)) {
+        stack.push({ nodes: outline.kids, depth: depth + 1 });
+      }
     }
-    collectBookmarkSplitPages(outline.kids, level, depth + 1, result);
   }
 }
 
@@ -2140,7 +2274,7 @@ async function validateZipOutput(outputPath) {
 
 function hasMediaSignature(extension, signature) {
   if (extension === '.pdf') {
-    return signature.subarray(0, 5).toString('ascii') === '%PDF-';
+    return signature.subarray(0, 1024).indexOf(PDF_HEADER) !== -1;
   }
   if (extension === '.jpg' || extension === '.jpeg') {
     return (
@@ -2318,7 +2452,7 @@ function normalizeUploadName(name) {
     !trimmed ||
     trimmed !== name ||
     path.basename(trimmed) !== trimmed ||
-    trimmed.includes('\0') ||
+    WINDOWS_INVALID_FILENAME_CHARACTERS.test(trimmed) ||
     trimmed.endsWith('.') ||
     trimmed.endsWith(' ') ||
     RESERVED_WINDOWS_NAMES.has(trimmed.split('.')[0].toLowerCase()) ||
@@ -2349,8 +2483,11 @@ function authenticate(request, token) {
 }
 
 async function readJsonBody(request) {
-  const contentType = request.headers['content-type'] ?? '';
-  if (!contentType.toLowerCase().startsWith('application/json')) {
+  const contentType = String(request.headers['content-type'] ?? '')
+    .toLowerCase()
+    .split(';', 1)[0]
+    .trim();
+  if (contentType !== 'application/json') {
     throw new ServiceError(
       'JSON_CONTENT_TYPE_REQUIRED',
       'Content-Type must be application/json.'
@@ -2405,6 +2542,12 @@ function contentDisposition(filename) {
 function truncateText(value, limit) {
   if (typeof value !== 'string') return '';
   return value.length > limit ? `${value.slice(0, limit)}\n[truncated]` : value;
+}
+
+function throwIfCancelled(signal) {
+  if (signal?.aborted) {
+    throw new ServiceError('CANCELLED', 'Task was cancelled.', 409);
+  }
 }
 
 function normalizeTaskError(error) {
@@ -2509,4 +2652,10 @@ function isTaskId(value) {
   return true;
 }
 
-export { isWithin, isTaskId, normalizeOutputName, resolveTaskInput };
+export {
+  isWithin,
+  isTaskId,
+  normalizeOutputName,
+  resolveExistingFile,
+  resolveTaskInput,
+};

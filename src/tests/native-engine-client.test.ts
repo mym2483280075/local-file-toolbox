@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   NATIVE_LARGE_FILE_THRESHOLD_BYTES,
   NativeEngineClient,
+  clearNativeEngineSession,
   readNativeEngineSession,
   shouldUseNativeEngine,
   shouldUseNativeEngineForFiles,
@@ -42,6 +43,37 @@ describe('native engine session', () => {
   it('reads an injected desktop-shell session', () => {
     window.__LOCAL_FILE_TOOLBOX_ENGINE__ = SESSION;
     expect(readNativeEngineSession()).toEqual(SESSION);
+  });
+
+  it('inherits the injected session inside a same-origin desktop iframe', () => {
+    const parentWindow: Record<string, unknown> = {
+      __LOCAL_FILE_TOOLBOX_ENGINE__: SESSION,
+      sessionStorage: window.sessionStorage,
+      location: window.location,
+      history: window.history,
+    };
+    parentWindow.parent = parentWindow as unknown as Window;
+    const frameWindow = {
+      parent: parentWindow,
+      sessionStorage: window.sessionStorage,
+      location: {
+        hash: '',
+        href: 'http://127.0.0.1:43210/image-compress.html',
+      },
+      history: window.history,
+    } as unknown as Window;
+    expect(readNativeEngineSession(frameWindow)).toEqual(SESSION);
+  });
+
+  it('ignores a non-configurable injected property when clearing a session', () => {
+    const scope = {
+      sessionStorage: { removeItem: vi.fn() },
+    } as unknown as Window;
+    Object.defineProperty(scope, '__LOCAL_FILE_TOOLBOX_ENGINE__', {
+      configurable: false,
+      value: SESSION,
+    });
+    expect(() => clearNativeEngineSession(scope)).not.toThrow();
   });
 
   it('consumes a native session from the fragment and preserves other hash data', () => {
@@ -301,5 +333,77 @@ describe('NativeEngineClient', () => {
       type: 'file',
       filename: 'photo-compressed.webp',
     });
+  });
+
+  it('cancels and removes a native task when the caller aborts', async () => {
+    const taskId = '44444444-4444-4444-8444-444444444444';
+    const uploadId = '55555555-5555-4555-8555-555555555555';
+    const controller = new AbortController();
+    let cancelRequested = false;
+    const fetchMock = vi.fn(
+      async (
+        input: Parameters<typeof fetch>[0],
+        init?: Parameters<typeof fetch>[1]
+      ) => {
+        const url = new URL(String(input));
+        const method = init?.method ?? 'GET';
+        if (method === 'POST' && url.pathname === '/v1/uploads') {
+          return Response.json({ uploadId }, { status: 201 });
+        }
+        if (method === 'POST' && url.pathname === '/v1/tasks') {
+          return Response.json(
+            { id: taskId, status: 'queued' },
+            { status: 202 }
+          );
+        }
+        if (
+          method === 'POST' &&
+          url.pathname === `/v1/tasks/${taskId}/cancel`
+        ) {
+          cancelRequested = true;
+          return Response.json(
+            { id: taskId, status: 'cancelling' },
+            { status: 202 }
+          );
+        }
+        if (method === 'GET' && url.pathname === `/v1/tasks/${taskId}`) {
+          if (cancelRequested) {
+            return Response.json({ id: taskId, status: 'cancelled' });
+          }
+          controller.abort();
+          return Response.json({ id: taskId, status: 'queued' });
+        }
+        if (method === 'DELETE' && url.pathname === `/v1/tasks/${taskId}`) {
+          return Response.json({ deleted: true });
+        }
+        throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+      }
+    );
+
+    await expect(
+      new NativeEngineClient(
+        SESSION,
+        fetchMock as unknown as typeof fetch
+      ).processFiles(
+        'pdf.optimize',
+        [new File([new Uint8Array([37, 80, 68, 70, 45])], 'large.pdf')],
+        { signal: controller.signal }
+      )
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) =>
+          init?.method === 'POST' &&
+          new URL(String(input)).pathname === `/v1/tasks/${taskId}/cancel`
+      )
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) =>
+          init?.method === 'DELETE' &&
+          new URL(String(input)).pathname === `/v1/tasks/${taskId}`
+      )
+    ).toBe(true);
   });
 });

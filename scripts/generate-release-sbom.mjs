@@ -68,7 +68,10 @@ extraComponents.push({
     },
     {
       name: 'lft:hash-source',
-      value: electronHashes.length > 0 ? 'packaged-executable' : 'unavailable',
+      value:
+        electronHashes.length > 0
+          ? 'electron-distribution-executable'
+          : 'unavailable',
     },
   ],
 });

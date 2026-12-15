@@ -190,7 +190,24 @@ if (engine === 'qpdf') {
   }
 
   if (args.includes('--show-npages')) {
-    process.stdout.write('2\n');
+    const inputPath = args[args.indexOf('--show-npages') + 1] ?? '';
+    process.stdout.write(
+      `${path.basename(inputPath).startsWith('oversized-') ? 2001 : 2}\n`
+    );
+    process.exit(0);
+  }
+
+  if (args.includes('--json') && args.includes('--json-key=outlines')) {
+    const inputPath = args.at(-1) ?? '';
+    const outlines = path.basename(inputPath).startsWith('invalid-bookmarks-')
+      ? [
+          {
+            destpageposfrom1: 3,
+            kids: [{ destpageposfrom1: 99 }],
+          },
+        ]
+      : [];
+    process.stdout.write(`${JSON.stringify({ outlines })}\n`);
     process.exit(0);
   }
 

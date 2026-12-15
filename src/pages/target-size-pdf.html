@@ -1,541 +1,793 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="bento-target-pdf" content="v1">
-  <title>PDF 压缩到指定大小 - 工具箱</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #111827;
-      --panel: #1f2937;
-      --line: #374151;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #818cf8;
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --danger: #fca5a5;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    a { color: var(--accent); }
-    .page { width: min(980px, calc(100% - 32px)); margin: auto; padding: 28px 0 60px; }
-    h1 { margin: 4px 0 8px; font-size: clamp(26px, 4vw, 40px); }
-    p { margin: 0; color: var(--muted); }
-    .panel { margin-top: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
-    #drop-zone { padding: 32px 20px; border: 2px dashed #4b5563; border-radius: 14px; text-align: center; cursor: pointer; transition: .18s; }
-    #drop-zone.drag { border-color: var(--accent); background: #252f45; }
-    #file-input { display: none; }
-    button, input, select { font: inherit; border: 1px solid #4b5563; border-radius: 10px; background: #374151; color: var(--text); padding: 9px 12px; }
-    button { cursor: pointer; }
-    button.primary { border-color: #6366f1; background: #4f46e5; font-weight: 700; }
-    button:disabled { cursor: not-allowed; opacity: .45; }
-    .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 15px; }
-    .field { display: grid; gap: 7px; color: #d1d5db; font-weight: 600; }
-    .settings > .field { min-width: 0; }
-    .settings input:not([type=checkbox]),
-    .settings select { width: 100%; min-width: 0; }
-    .field small { color: var(--muted); font-weight: 400; }
-    .target-row { display: grid; grid-template-columns: minmax(0, 1fr) 75px; gap: 8px; }
-    .check { display: flex; align-items: center; gap: 8px; color: #d1d5db; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 16px; }
-    progress { width: 100%; height: 10px; accent-color: var(--accent); }
-    #file-list, #results { display: grid; gap: 8px; margin-top: 13px; }
-    .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #374151; }
-    .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-    .row-meta { color: var(--muted); font-size: 12px; }
-    .status { min-width: 82px; color: var(--muted); font-size: 13px; text-align: right; }
-    .status.done { color: var(--ok); font-weight: 700; }
-    .status.failed { color: var(--danger); font-weight: 700; }
-    .status.working { color: var(--accent); font-weight: 700; }
-    .hidden { display: none !important; }
-    .warning { color: var(--warn); font-weight: 700; }
-    .note { margin-top: 11px; color: var(--muted); font-size: 13px; }
-    @media (max-width: 620px) {
-      .panel { padding: 15px; }
-      .row { grid-template-columns: minmax(0, 1fr) auto; }
-      .status { grid-column: 1 / -1; text-align: left; }
-    }
-  </style>
-</head>
-<body>
-  <div class="page">
-    <a href="/toolbox.html">← 返回工具箱</a>
-    <h1>PDF 压缩到指定大小</h1>
-    <p>输入 5 MB、2 MB 或其他目标。使用随包提供的本地 PDF 引擎逐步调整页面质量，文件不会上传。</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="bento-target-pdf" content="v1" />
+    <title>PDF 压缩到指定大小 - 工具箱</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #111827;
+        --panel: #1f2937;
+        --line: #374151;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --accent: #818cf8;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --danger: #fca5a5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      a {
+        color: var(--accent);
+      }
+      .page {
+        width: min(980px, calc(100% - 32px));
+        margin: auto;
+        padding: 28px 0 60px;
+      }
+      h1 {
+        margin: 4px 0 8px;
+        font-size: clamp(26px, 4vw, 40px);
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .panel {
+        margin-top: 16px;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      #drop-zone {
+        padding: 32px 20px;
+        border: 2px dashed #4b5563;
+        border-radius: 14px;
+        text-align: center;
+        cursor: pointer;
+        transition: 0.18s;
+      }
+      #drop-zone.drag {
+        border-color: var(--accent);
+        background: #252f45;
+      }
+      #file-input {
+        display: none;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        border: 1px solid #4b5563;
+        border-radius: 10px;
+        background: #374151;
+        color: var(--text);
+        padding: 9px 12px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: #6366f1;
+        background: #4f46e5;
+        font-weight: 700;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+      .settings {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 15px;
+      }
+      .field {
+        display: grid;
+        gap: 7px;
+        color: #d1d5db;
+        font-weight: 600;
+      }
+      .settings > .field {
+        min-width: 0;
+      }
+      .settings input:not([type='checkbox']),
+      .settings select {
+        width: 100%;
+        min-width: 0;
+      }
+      .field small {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .target-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 75px;
+        gap: 8px;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #d1d5db;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+        margin-top: 16px;
+      }
+      progress {
+        width: 100%;
+        height: 10px;
+        accent-color: var(--accent);
+      }
+      #file-list,
+      #results {
+        display: grid;
+        gap: 8px;
+        margin-top: 13px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #374151;
+      }
+      .row-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .row-meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .status {
+        min-width: 82px;
+        color: var(--muted);
+        font-size: 13px;
+        text-align: right;
+      }
+      .status.done {
+        color: var(--ok);
+        font-weight: 700;
+      }
+      .status.failed {
+        color: var(--danger);
+        font-weight: 700;
+      }
+      .status.working {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .warning {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      .note {
+        margin-top: 11px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @media (max-width: 620px) {
+        .panel {
+          padding: 15px;
+        }
+        .row {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .status {
+          grid-column: 1 / -1;
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <a href="/toolbox.html">← 返回工具箱</a>
+      <h1>PDF 压缩到指定大小</h1>
+      <p>
+        输入 5 MB、2 MB 或其他目标。使用随包提供的本地 PDF
+        引擎逐步调整页面质量，文件不会上传。
+      </p>
 
-    <input id="file-input" type="file" accept="application/pdf,.pdf" multiple>
-    <section id="drop-zone" class="panel" tabindex="0" role="button" aria-label="选择或拖入 PDF">
-      <strong>拖入 PDF，或点击选择文件</strong>
-      <p>支持多个文件；可为每份 PDF 或整个批次设置同一个上限。</p>
-    </section>
+      <input
+        id="file-input"
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+      />
+      <section
+        id="drop-zone"
+        class="panel"
+        tabindex="0"
+        role="button"
+        aria-label="选择或拖入 PDF"
+      >
+        <strong>拖入 PDF，或点击选择文件</strong>
+        <p>支持多个文件；可为每份 PDF 或整个批次设置同一个上限。</p>
+      </section>
 
-    <section class="panel">
-      <div class="settings">
-        <label class="field">
-          目标文件大小
-          <div class="target-row">
-            <input id="target-size" type="number" min="0" max="2048" step="0.1" value="5">
-            <select id="target-unit">
-              <option value="MB">MB</option>
-              <option value="KB">KB</option>
+      <section class="panel">
+        <div class="settings">
+          <label class="field">
+            目标文件大小
+            <div class="target-row">
+              <input
+                id="target-size"
+                type="number"
+                min="0"
+                max="2048"
+                step="0.1"
+                value="5"
+              />
+              <select id="target-unit">
+                <option value="MB">MB</option>
+                <option value="KB">KB</option>
+              </select>
+            </div>
+            <small>0 表示不限制。复杂 PDF 可能无法达到极小目标。</small>
+          </label>
+          <label class="field">
+            目标范围
+            <select id="target-scope">
+              <option value="file">每份 PDF 分别限制</option>
+              <option value="batch">整个批次总量限制</option>
             </select>
+          </label>
+          <div class="field">
+            压缩方式
+            <strong>本地扫描压缩</strong>
+            <small>适合扫描件和图片 PDF；输出文字不可搜索。</small>
           </div>
-          <small>0 表示不限制。复杂 PDF 可能无法达到极小目标。</small>
-        </label>
-        <label class="field">
-          目标范围
-          <select id="target-scope">
-            <option value="file">每份 PDF 分别限制</option>
-            <option value="batch">整个批次总量限制</option>
-          </select>
-        </label>
-        <div class="field">
-          压缩方式
-          <strong>本地扫描压缩</strong>
-          <small>适合扫描件和图片 PDF；输出文字不可搜索。</small>
+          <label class="field">
+            输出偏好
+            <label class="check"
+              ><input id="grayscale" type="checkbox" />
+              转为灰度以进一步缩小</label
+            >
+          </label>
         </div>
-        <label class="field">
-          输出偏好
-          <label class="check"><input id="grayscale" type="checkbox"> 转为灰度以进一步缩小</label>
-        </label>
-      </div>
-      <div class="actions">
-        <button id="process" class="primary" disabled>开始压缩</button>
-        <button id="cancel" class="hidden" type="button">取消</button>
-        <button id="clear" disabled>清空</button>
-        <span>原文件不会被覆盖</span>
-      </div>
-      <progress id="progress" max="100" value="0" class="hidden"></progress>
-      <div id="summary" class="note" role="status" aria-live="polite">尚未选择 PDF。</div>
-    </section>
+        <div class="actions">
+          <button id="process" class="primary" disabled>开始压缩</button>
+          <button id="cancel" class="hidden" type="button">取消</button>
+          <button id="clear" disabled>清空</button>
+          <span>原文件不会被覆盖</span>
+        </div>
+        <progress id="progress" max="100" value="0" class="hidden"></progress>
+        <div id="summary" class="note" role="status" aria-live="polite">
+          尚未选择 PDF。
+        </div>
+      </section>
 
-    <section id="queue-panel" class="panel hidden">
-      <strong>待处理 PDF</strong>
-      <div id="file-list"></div>
-    </section>
+      <section id="queue-panel" class="panel hidden">
+        <strong>待处理 PDF</strong>
+        <div id="file-list"></div>
+      </section>
 
-    <section class="panel">
-      <div class="actions">
-        <button id="save-folder" disabled>保存全部到文件夹</button>
-      </div>
-      <div id="results"></div>
-    </section>
-  </div>
+      <section class="panel">
+        <div class="actions">
+          <button id="save-folder" disabled>保存全部到文件夹</button>
+        </div>
+        <div id="results"></div>
+      </section>
+    </div>
 
-  <script type="module">
-    import { PDFDocument } from 'pdf-lib';
-    import { getPDFDocument } from '/src/js/utils/helpers.js';
-    import '/src/js/utils/setup-pdf-worker.js';
+    <script type="module">
+      import { PDFDocument } from 'pdf-lib';
+      import { getPDFDocument } from '/src/js/utils/helpers.js';
+      import '/src/js/utils/setup-pdf-worker.js';
 
-    const fileInput = document.getElementById('file-input');
-    const dropZone = document.getElementById('drop-zone');
-    const targetSizeInput = document.getElementById('target-size');
-    const targetUnitInput = document.getElementById('target-unit');
-    const targetScopeInput = document.getElementById('target-scope');
-    const grayscaleInput = document.getElementById('grayscale');
-    const processButton = document.getElementById('process');
-    const cancelButton = document.getElementById('cancel');
-    const clearButton = document.getElementById('clear');
-    const saveFolderButton = document.getElementById('save-folder');
-    const progress = document.getElementById('progress');
-    const summary = document.getElementById('summary');
-    const queuePanel = document.getElementById('queue-panel');
-    const fileList = document.getElementById('file-list');
-    const resultsList = document.getElementById('results');
+      const fileInput = document.getElementById('file-input');
+      const dropZone = document.getElementById('drop-zone');
+      const targetSizeInput = document.getElementById('target-size');
+      const targetUnitInput = document.getElementById('target-unit');
+      const targetScopeInput = document.getElementById('target-scope');
+      const grayscaleInput = document.getElementById('grayscale');
+      const processButton = document.getElementById('process');
+      const cancelButton = document.getElementById('cancel');
+      const clearButton = document.getElementById('clear');
+      const saveFolderButton = document.getElementById('save-folder');
+      const progress = document.getElementById('progress');
+      const summary = document.getElementById('summary');
+      const queuePanel = document.getElementById('queue-panel');
+      const fileList = document.getElementById('file-list');
+      const resultsList = document.getElementById('results');
 
-    let files = [];
-    let results = [];
-    let working = false;
-    let cancelled = false;
-    let localPdfModules = null;
+      let files = [];
+      let results = [];
+      let working = false;
+      let cancelled = false;
+      let localPdfModules = null;
 
-    function bytes(value) {
-      if (!Number.isFinite(value) || value < 0) return '-';
-      if (value < 1024) return `${value} B`;
-      if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
-      return `${(value / 1024 ** 2).toFixed(2)} MB`;
-    }
-
-    function configuredTargetBytes() {
-      const amount = Math.max(0, Number(targetSizeInput.value) || 0);
-      return Math.round(amount * (targetUnitInput.value === 'KB' ? 1024 : 1024 ** 2));
-    }
-
-    function fileKey(file) {
-      return `${file.name}:${file.size}:${file.lastModified}`;
-    }
-
-    function safeBaseName(name) {
-      return (name.replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') || 'document')
-        .slice(0, 120);
-    }
-
-    function addFiles(incoming) {
-      if (working) return;
-      const known = new Set(files.map(fileKey));
-      for (const file of incoming || []) {
-        if (!known.has(fileKey(file)) && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))) {
-          files.push(file);
-          known.add(fileKey(file));
-        }
+      function bytes(value) {
+        if (!Number.isFinite(value) || value < 0) return '-';
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+        return `${(value / 1024 ** 2).toFixed(2)} MB`;
       }
-      results = [];
-      renderFiles();
-      renderResults();
-      updateControls();
-    }
 
-    function renderFiles() {
-      queuePanel.classList.toggle('hidden', files.length === 0);
-      fileList.replaceChildren(...files.map((file, index) => {
-        const row = document.createElement('div');
-        row.className = 'row';
-        const copy = document.createElement('div');
-        const name = document.createElement('div');
-        name.className = 'row-name';
-        name.textContent = `${index + 1}. ${file.name}`;
-        name.title = file.name;
-        const meta = document.createElement('div');
-        meta.className = 'row-meta';
-        meta.textContent = bytes(file.size);
-        copy.append(name, meta);
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.textContent = '移除';
-        remove.disabled = working;
-        remove.addEventListener('click', () => {
-          files.splice(index, 1);
-          results = [];
-          renderFiles();
-          renderResults();
-          updateControls();
-        });
-        row.append(copy, remove);
-        return row;
-      }));
-    }
-
-    function renderResults() {
-      resultsList.replaceChildren(...results.map(result => {
-        const row = document.createElement('div');
-        row.className = 'row';
-        const copy = document.createElement('div');
-        const name = document.createElement('div');
-        name.className = 'row-name';
-        name.textContent = result.name;
-        name.title = result.name;
-        const meta = document.createElement('div');
-        meta.className = `row-meta ${result.targetMet ? '' : 'warning'}`;
-        meta.textContent = result.failed
-          ? result.error
-          : `${bytes(result.originalSize)} → ${bytes(result.outputSize)}${result.targetMet ? ' · 已达目标' : ` · 未达到 ${bytes(result.targetBytes)}`}`;
-        copy.append(name, meta);
-        const status = document.createElement('span');
-        status.className = `status ${result.failed ? 'failed' : 'done'}`;
-        status.textContent = result.failed ? '失败' : '完成';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = '下载';
-        button.disabled = Boolean(result.failed);
-        if (!result.failed) button.addEventListener('click', () => downloadBlob(result.blob, result.name));
-        row.append(copy, status, button);
-        return row;
-      }));
-    }
-
-    function updateControls() {
-      processButton.disabled = working || files.length === 0;
-      processButton.textContent = working ? '正在压缩…' : '开始压缩';
-      clearButton.disabled = working || files.length === 0;
-      cancelButton.classList.toggle('hidden', !working);
-      cancelButton.disabled = cancelled;
-      progress.classList.toggle('hidden', !working);
-      saveFolderButton.disabled = working || results.filter(result => !result.failed).length === 0 || !('showDirectoryPicker' in window);
-      if (!working && results.length === 0) {
-        summary.textContent = files.length
-          ? `已选择 ${files.length} 个 PDF，总大小 ${bytes(files.reduce((sum, file) => sum + file.size, 0))}。`
-          : '尚未选择 PDF。';
-      }
-    }
-
-    function canvasToBlob(canvas, mime, quality) {
-      return new Promise((resolve, reject) => {
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('浏览器无法编码 PDF 页面')), mime, quality);
-      });
-    }
-
-    async function getLocalPdfModules() {
-      if (localPdfModules) return localPdfModules;
-      summary.textContent = '正在加载随包 PDF 渲染组件…';
-      localPdfModules = {
-        create: PDFDocument.create,
-        load: (options) => getPDFDocument(options)
-      };
-      return localPdfModules;
-    }
-
-    function grayscaleCanvas(canvas) {
-      const context = canvas.getContext('2d');
-      const image = context.getImageData(0, 0, canvas.width, canvas.height);
-      for (let index = 0; index < image.data.length; index += 4) {
-        const gray = Math.round(
-          image.data[index] * 0.299 +
-          image.data[index + 1] * 0.587 +
-          image.data[index + 2] * 0.114
+      function configuredTargetBytes() {
+        const amount = Math.max(0, Number(targetSizeInput.value) || 0);
+        return Math.round(
+          amount * (targetUnitInput.value === 'KB' ? 1024 : 1024 ** 2)
         );
-        image.data[index] = gray;
-        image.data[index + 1] = gray;
-        image.data[index + 2] = gray;
       }
-      context.putImageData(image, 0, 0);
-    }
 
-    async function compressScanToTarget(file, targetBytes, onAttempt) {
-      if (targetBytes > 0 && file.size <= targetBytes) {
-        return { blob: file, targetMet: true, usedOriginal: true };
+      function fileKey(file) {
+        return `${file.name}:${file.size}:${file.lastModified}`;
       }
-      const modules = await getLocalPdfModules();
-      const source = await modules.load({ data: await file.arrayBuffer() }).promise;
-      const attempts = [
-        { scale: 2, quality: 0.85 },
-        { scale: 1.7, quality: 0.75 },
-        { scale: 1.5, quality: 0.65 },
-        { scale: 1.3, quality: 0.55 },
-        { scale: 1.1, quality: 0.45 },
-        { scale: 0.9, quality: 0.35 },
-        { scale: 0.75, quality: 0.25 },
-        { scale: 0.6, quality: 0.18 }
-      ];
-      let best = null;
-      try {
-        for (let attempt = 0; attempt < attempts.length; attempt++) {
-          if (cancelled) break;
-          const { scale, quality } = attempts[attempt];
-          onAttempt(attempt + 1, Math.round(quality * 100), '扫描');
-          const output = await modules.create();
-          for (let pageNumber = 1; pageNumber <= source.numPages; pageNumber++) {
-            const page = await source.getPage(pageNumber);
-            const viewport = page.getViewport({ scale });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.floor(viewport.width));
-            canvas.height = Math.max(1, Math.floor(viewport.height));
-            const context = canvas.getContext('2d', { alpha: false });
-            context.fillStyle = '#ffffff';
-            context.fillRect(0, 0, canvas.width, canvas.height);
-            await page.render({ canvasContext: context, viewport, canvas }).promise;
-            if (grayscaleInput.checked) grayscaleCanvas(canvas);
-            const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
-            const embedded = await output.embedJpg(await jpeg.arrayBuffer());
-            const outputPage = output.addPage([viewport.width, viewport.height]);
-            outputPage.drawImage(embedded, {
-              x: 0,
-              y: 0,
-              width: viewport.width,
-              height: viewport.height
-            });
-            canvas.width = 1;
-            canvas.height = 1;
+
+      function safeBaseName(name) {
+        return (
+          name
+            .replace(/\.pdf$/i, '')
+            .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') || 'document'
+        ).slice(0, 120);
+      }
+
+      function addFiles(incoming) {
+        if (working) return;
+        const known = new Set(files.map(fileKey));
+        for (const file of incoming || []) {
+          if (
+            !known.has(fileKey(file)) &&
+            (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
+          ) {
+            files.push(file);
+            known.add(fileKey(file));
           }
-          const bytes = await output.save();
-          const blob = new Blob([bytes], { type: 'application/pdf' });
-          if (!best || blob.size < best.blob.size) best = { blob, scale, quality };
-          if (targetBytes === 0 || blob.size <= targetBytes) break;
         }
-      } finally {
-        await source.destroy();
-      }
-      if (!best) return null;
-      if (best.blob.size >= file.size) {
-        return { blob: file, targetMet: targetBytes === 0 || file.size <= targetBytes, usedOriginal: true };
-      }
-      return {
-        blob: best.blob,
-        targetMet: targetBytes === 0 || best.blob.size <= targetBytes,
-        usedOriginal: false
-      };
-    }
-
-    async function compressToTarget(file, targetBytes, onAttempt) {
-      return compressScanToTarget(file, targetBytes, onAttempt);
-    }
-
-    async function processFiles() {
-      if (working || files.length === 0) return;
-      working = true;
-      cancelled = false;
-      results = [];
-      renderResults();
-      progress.max = files.length * 8;
-      progress.value = 0;
-      updateControls();
-
-      const batchTargetBytes = targetScopeInput.value === 'batch' ? configuredTargetBytes() : 0;
-      const sourceTotal = files.reduce((sum, file) => sum + file.size, 0);
-      try {
-        for (let index = 0; index < files.length; index++) {
-          if (cancelled) break;
-          const file = files[index];
-          const targetBytes = batchTargetBytes > 0
-            ? batchTargetBytes * file.size / sourceTotal
-            : configuredTargetBytes();
-          summary.textContent = `正在压缩 ${index + 1}/${files.length}：${file.name}`;
-          try {
-            const compressed = await compressToTarget(file, targetBytes, (attempt, quality, dpi) => {
-              progress.value = index * 8 + attempt;
-              summary.textContent = `正在压缩 ${index + 1}/${files.length}：${file.name} · 第 ${attempt} 次尝试（质量 ${quality}，${typeof dpi === 'number' ? `${dpi} DPI` : '扫描渲染'}）`;
-            });
-            if (!compressed) continue;
-            const targetLabel = targetScopeInput.value === 'batch'
-              ? `batch-${targetSizeInput.value}${targetUnitInput.value}`
-              : `target-${targetSizeInput.value}${targetUnitInput.value}`;
-            const name = `${safeBaseName(file.name)}_${targetLabel}.pdf`
-              .replace(/\s+/g, '');
-            results.push({
-              name,
-              blob: compressed.blob,
-              originalSize: file.size,
-              outputSize: compressed.blob.size,
-              targetBytes,
-              targetMet: compressed.targetMet,
-              failed: false
-            });
-            recordTask();
-          } catch (error) {
-            results.push({
-              name: file.name,
-              originalSize: file.size,
-              outputSize: 0,
-              targetBytes,
-              targetMet: false,
-              failed: true,
-              error: error instanceof Error ? error.message : String(error)
-            });
-          }
-          renderResults();
-        }
-      } finally {
-        working = false;
+        results = [];
         renderFiles();
+        renderResults();
         updateControls();
-        const completed = results.filter(result => !result.failed);
-        if (cancelled) summary.textContent = `已取消：完成 ${completed.length} 个 PDF。`;
-        else if (completed.length) {
-          const total = completed.reduce((sum, result) => sum + result.outputSize, 0);
-          const misses = completed.filter(result => !result.targetMet).length;
-          summary.textContent = `完成 ${completed.length} 个 PDF，输出总大小 ${bytes(total)}${misses ? `；${misses} 个未达到目标` : '；目标已达成'}。`;
-        } else {
-          summary.textContent = '没有 PDF 压缩成功。';
+      }
+
+      function renderFiles() {
+        queuePanel.classList.toggle('hidden', files.length === 0);
+        fileList.replaceChildren(
+          ...files.map((file, index) => {
+            const row = document.createElement('div');
+            row.className = 'row';
+            const copy = document.createElement('div');
+            const name = document.createElement('div');
+            name.className = 'row-name';
+            name.textContent = `${index + 1}. ${file.name}`;
+            name.title = file.name;
+            const meta = document.createElement('div');
+            meta.className = 'row-meta';
+            meta.textContent = bytes(file.size);
+            copy.append(name, meta);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = '移除';
+            remove.disabled = working;
+            remove.addEventListener('click', () => {
+              files.splice(index, 1);
+              results = [];
+              renderFiles();
+              renderResults();
+              updateControls();
+            });
+            row.append(copy, remove);
+            return row;
+          })
+        );
+      }
+
+      function renderResults() {
+        resultsList.replaceChildren(
+          ...results.map((result) => {
+            const row = document.createElement('div');
+            row.className = 'row';
+            const copy = document.createElement('div');
+            const name = document.createElement('div');
+            name.className = 'row-name';
+            name.textContent = result.name;
+            name.title = result.name;
+            const meta = document.createElement('div');
+            meta.className = `row-meta ${result.targetMet ? '' : 'warning'}`;
+            meta.textContent = result.failed
+              ? result.error
+              : `${bytes(result.originalSize)} → ${bytes(result.outputSize)}${result.targetMet ? ' · 已达目标' : ` · 未达到 ${bytes(result.targetBytes)}`}`;
+            copy.append(name, meta);
+            const status = document.createElement('span');
+            status.className = `status ${result.failed ? 'failed' : 'done'}`;
+            status.textContent = result.failed ? '失败' : '完成';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = '下载';
+            button.disabled = Boolean(result.failed);
+            if (!result.failed)
+              button.addEventListener('click', () =>
+                downloadBlob(result.blob, result.name)
+              );
+            row.append(copy, status, button);
+            return row;
+          })
+        );
+      }
+
+      function updateControls() {
+        processButton.disabled = working || files.length === 0;
+        processButton.textContent = working ? '正在压缩…' : '开始压缩';
+        clearButton.disabled = working || files.length === 0;
+        cancelButton.classList.toggle('hidden', !working);
+        cancelButton.disabled = cancelled;
+        progress.classList.toggle('hidden', !working);
+        saveFolderButton.disabled =
+          working ||
+          results.filter((result) => !result.failed).length === 0 ||
+          !('showDirectoryPicker' in window);
+        if (!working && results.length === 0) {
+          summary.textContent = files.length
+            ? `已选择 ${files.length} 个 PDF，总大小 ${bytes(files.reduce((sum, file) => sum + file.size, 0))}。`
+            : '尚未选择 PDF。';
         }
       }
-    }
 
-    function recordTask() {
-      try {
-        const usage = JSON.parse(localStorage.getItem('toolbox:usage:v1')) || {};
-        usage.tasks = usage.tasks && typeof usage.tasks === 'object' ? usage.tasks : {};
-        usage.tasks.pdfTargetCompress = (Number(usage.tasks.pdfTargetCompress) || 0) + 1;
-        usage.updatedAt = new Date().toISOString();
-        localStorage.setItem('toolbox:usage:v1', JSON.stringify(usage));
-      } catch {}
-    }
+      function canvasToBlob(canvas, mime, quality) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (blob) =>
+              blob
+                ? resolve(blob)
+                : reject(new Error('浏览器无法编码 PDF 页面')),
+            mime,
+            quality
+          );
+        });
+      }
 
-    function downloadBlob(blob, name) {
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+      async function getLocalPdfModules() {
+        if (localPdfModules) return localPdfModules;
+        summary.textContent = '正在加载随包 PDF 渲染组件…';
+        localPdfModules = {
+          create: PDFDocument.create,
+          load: (options) => getPDFDocument(options),
+        };
+        return localPdfModules;
+      }
 
-    async function availableFileName(directory, requestedName) {
-      const dot = requestedName.lastIndexOf('.');
-      const base = dot > 0 ? requestedName.slice(0, dot) : requestedName;
-      const suffix = dot > 0 ? requestedName.slice(dot) : '';
-      let candidate = requestedName;
-      let counter = 1;
-      while (true) {
+      function grayscaleCanvas(canvas) {
+        const context = canvas.getContext('2d');
+        const image = context.getImageData(0, 0, canvas.width, canvas.height);
+        for (let index = 0; index < image.data.length; index += 4) {
+          const gray = Math.round(
+            image.data[index] * 0.299 +
+              image.data[index + 1] * 0.587 +
+              image.data[index + 2] * 0.114
+          );
+          image.data[index] = gray;
+          image.data[index + 1] = gray;
+          image.data[index + 2] = gray;
+        }
+        context.putImageData(image, 0, 0);
+      }
+
+      async function compressScanToTarget(file, targetBytes, onAttempt) {
+        if (targetBytes > 0 && file.size <= targetBytes) {
+          return { blob: file, targetMet: true, usedOriginal: true };
+        }
+        const modules = await getLocalPdfModules();
+        const source = await modules.load({ data: await file.arrayBuffer() })
+          .promise;
+        const attempts = [
+          { scale: 2, quality: 0.85 },
+          { scale: 1.7, quality: 0.75 },
+          { scale: 1.5, quality: 0.65 },
+          { scale: 1.3, quality: 0.55 },
+          { scale: 1.1, quality: 0.45 },
+          { scale: 0.9, quality: 0.35 },
+          { scale: 0.75, quality: 0.25 },
+          { scale: 0.6, quality: 0.18 },
+        ];
+        let best = null;
         try {
-          await directory.getFileHandle(candidate);
-          candidate = `${base} (${counter++})${suffix}`;
+          for (let attempt = 0; attempt < attempts.length; attempt++) {
+            if (cancelled) break;
+            const { scale, quality } = attempts[attempt];
+            onAttempt(attempt + 1, Math.round(quality * 100), '扫描');
+            const output = await modules.create();
+            for (
+              let pageNumber = 1;
+              pageNumber <= source.numPages;
+              pageNumber++
+            ) {
+              const page = await source.getPage(pageNumber);
+              const canvas = document.createElement('canvas');
+              try {
+                const viewport = page.getViewport({ scale });
+                canvas.width = Math.max(1, Math.floor(viewport.width));
+                canvas.height = Math.max(1, Math.floor(viewport.height));
+                const context = canvas.getContext('2d', { alpha: false });
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                await page.render({ canvasContext: context, viewport, canvas })
+                  .promise;
+                if (grayscaleInput.checked) grayscaleCanvas(canvas);
+                const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
+                const embedded = await output.embedJpg(
+                  await jpeg.arrayBuffer()
+                );
+                const outputPage = output.addPage([
+                  viewport.width,
+                  viewport.height,
+                ]);
+                outputPage.drawImage(embedded, {
+                  x: 0,
+                  y: 0,
+                  width: viewport.width,
+                  height: viewport.height,
+                });
+              } finally {
+                page.cleanup();
+                canvas.width = 1;
+                canvas.height = 1;
+              }
+            }
+            const bytes = await output.save();
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            if (!best || blob.size < best.blob.size)
+              best = { blob, scale, quality };
+            if (targetBytes === 0 || blob.size <= targetBytes) break;
+          }
+        } finally {
+          await source.destroy();
+        }
+        if (!best) return null;
+        if (best.blob.size >= file.size) {
+          return {
+            blob: file,
+            targetMet: targetBytes === 0 || file.size <= targetBytes,
+            usedOriginal: true,
+          };
+        }
+        return {
+          blob: best.blob,
+          targetMet: targetBytes === 0 || best.blob.size <= targetBytes,
+          usedOriginal: false,
+        };
+      }
+
+      async function compressToTarget(file, targetBytes, onAttempt) {
+        return compressScanToTarget(file, targetBytes, onAttempt);
+      }
+
+      async function processFiles() {
+        if (working || files.length === 0) return;
+        working = true;
+        cancelled = false;
+        results = [];
+        renderResults();
+        progress.max = files.length * 8;
+        progress.value = 0;
+        updateControls();
+
+        const batchTargetBytes =
+          targetScopeInput.value === 'batch' ? configuredTargetBytes() : 0;
+        const sourceTotal = files.reduce((sum, file) => sum + file.size, 0);
+        try {
+          for (let index = 0; index < files.length; index++) {
+            if (cancelled) break;
+            const file = files[index];
+            const targetBytes =
+              batchTargetBytes > 0
+                ? (batchTargetBytes * file.size) / sourceTotal
+                : configuredTargetBytes();
+            summary.textContent = `正在压缩 ${index + 1}/${files.length}：${file.name}`;
+            try {
+              const compressed = await compressToTarget(
+                file,
+                targetBytes,
+                (attempt, quality, dpi) => {
+                  progress.value = index * 8 + attempt;
+                  summary.textContent = `正在压缩 ${index + 1}/${files.length}：${file.name} · 第 ${attempt} 次尝试（质量 ${quality}，${typeof dpi === 'number' ? `${dpi} DPI` : '扫描渲染'}）`;
+                }
+              );
+              if (!compressed) continue;
+              const targetLabel =
+                targetScopeInput.value === 'batch'
+                  ? `batch-${targetSizeInput.value}${targetUnitInput.value}`
+                  : `target-${targetSizeInput.value}${targetUnitInput.value}`;
+              const name =
+                `${safeBaseName(file.name)}_${targetLabel}.pdf`.replace(
+                  /\s+/g,
+                  ''
+                );
+              results.push({
+                name,
+                blob: compressed.blob,
+                originalSize: file.size,
+                outputSize: compressed.blob.size,
+                targetBytes,
+                targetMet: compressed.targetMet,
+                failed: false,
+              });
+              recordTask();
+            } catch (error) {
+              results.push({
+                name: file.name,
+                originalSize: file.size,
+                outputSize: 0,
+                targetBytes,
+                targetMet: false,
+                failed: true,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+            renderResults();
+          }
+        } finally {
+          working = false;
+          renderFiles();
+          updateControls();
+          const completed = results.filter((result) => !result.failed);
+          if (cancelled)
+            summary.textContent = `已取消：完成 ${completed.length} 个 PDF。`;
+          else if (completed.length) {
+            const total = completed.reduce(
+              (sum, result) => sum + result.outputSize,
+              0
+            );
+            if (batchTargetBytes > 0) {
+              summary.textContent = `完成 ${completed.length} 个 PDF，输出总大小 ${bytes(total)}；整批目标 ${bytes(batchTargetBytes)} ${total <= batchTargetBytes ? '已达成' : '未达成，已尽量压缩'}。`;
+            } else {
+              const misses = completed.filter(
+                (result) => !result.targetMet
+              ).length;
+              summary.textContent = `完成 ${completed.length} 个 PDF，输出总大小 ${bytes(total)}${misses ? `；${misses} 个未达到目标` : '；目标已达成'}。`;
+            }
+          } else {
+            summary.textContent = '没有 PDF 压缩成功。';
+          }
+        }
+      }
+
+      function recordTask() {
+        try {
+          const usage =
+            JSON.parse(localStorage.getItem('toolbox:usage:v1')) || {};
+          usage.tasks =
+            usage.tasks && typeof usage.tasks === 'object' ? usage.tasks : {};
+          usage.tasks.pdfTargetCompress =
+            (Number(usage.tasks.pdfTargetCompress) || 0) + 1;
+          usage.updatedAt = new Date().toISOString();
+          localStorage.setItem('toolbox:usage:v1', JSON.stringify(usage));
+        } catch {}
+      }
+
+      function downloadBlob(blob, name) {
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function availableFileName(directory, requestedName) {
+        const dot = requestedName.lastIndexOf('.');
+        const base = dot > 0 ? requestedName.slice(0, dot) : requestedName;
+        const suffix = dot > 0 ? requestedName.slice(dot) : '';
+        let candidate = requestedName;
+        let counter = 1;
+        while (true) {
+          try {
+            await directory.getFileHandle(candidate);
+            candidate = `${base} (${counter++})${suffix}`;
+          } catch (error) {
+            if (error?.name === 'NotFoundError') return candidate;
+            throw error;
+          }
+        }
+      }
+
+      async function saveAllToFolder() {
+        const completed = results.filter((result) => !result.failed);
+        if (!completed.length || !('showDirectoryPicker' in window)) return;
+        try {
+          const directory = await window.showDirectoryPicker({
+            mode: 'readwrite',
+          });
+          for (const result of completed) {
+            const name = await availableFileName(directory, result.name);
+            const handle = await directory.getFileHandle(name, {
+              create: true,
+            });
+            const writable = await handle.createWritable();
+            await writable.write(result.blob);
+            await writable.close();
+          }
+          summary.textContent = `已保存 ${completed.length} 个 PDF 到所选文件夹。`;
         } catch (error) {
-          if (error?.name === 'NotFoundError') return candidate;
-          throw error;
+          if (error?.name !== 'AbortError')
+            summary.textContent = `保存失败：${error instanceof Error ? error.message : String(error)}`;
         }
       }
-    }
 
-    async function saveAllToFolder() {
-      const completed = results.filter(result => !result.failed);
-      if (!completed.length || !('showDirectoryPicker' in window)) return;
-      try {
-        const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
-        for (const result of completed) {
-          const name = await availableFileName(directory, result.name);
-          const handle = await directory.getFileHandle(name, { create: true });
-          const writable = await handle.createWritable();
-          await writable.write(result.blob);
-          await writable.close();
+      fileInput.addEventListener('change', (event) => {
+        addFiles(event.target.files);
+        fileInput.value = '';
+      });
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          fileInput.click();
         }
-        summary.textContent = `已保存 ${completed.length} 个 PDF 到所选文件夹。`;
-      } catch (error) {
-        if (error?.name !== 'AbortError') summary.textContent = `保存失败：${error instanceof Error ? error.message : String(error)}`;
-      }
-    }
-
-    fileInput.addEventListener('change', event => {
-      addFiles(event.target.files);
-      fileInput.value = '';
-    });
-    dropZone.addEventListener('click', () => fileInput.click());
-    dropZone.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
+      });
+      dropZone.addEventListener('dragover', (event) => {
         event.preventDefault();
-        fileInput.click();
+        dropZone.classList.add('drag');
+      });
+      dropZone.addEventListener('dragleave', () =>
+        dropZone.classList.remove('drag')
+      );
+      dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('drag');
+        addFiles(event.dataTransfer.files);
+      });
+      processButton.addEventListener('click', processFiles);
+      cancelButton.addEventListener('click', () => {
+        cancelled = true;
+        cancelButton.disabled = true;
+        summary.textContent = '正在取消：当前尝试结束后停止。';
+      });
+      clearButton.addEventListener('click', () => {
+        files = [];
+        results = [];
+        renderFiles();
+        renderResults();
+        updateControls();
+      });
+      saveFolderButton.addEventListener('click', saveAllToFolder);
+
+      if (new URLSearchParams(location.search).has('selftest')) {
+        const target = configuredTargetBytes();
+        const passed =
+          target === 5 * 1024 ** 2 &&
+          safeBaseName('测试 文件.PDF') === '测试 文件' &&
+          typeof PDFDocument.create === 'function' &&
+          typeof getPDFDocument === 'function';
+        document.documentElement.dataset.targetPdfSelfTest = passed
+          ? 'pass'
+          : 'fail';
+        summary.textContent = passed
+          ? '自检通过：目标大小、文件名和压缩参数正常。'
+          : '自检失败。';
       }
-    });
-    dropZone.addEventListener('dragover', event => {
-      event.preventDefault();
-      dropZone.classList.add('drag');
-    });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
-    dropZone.addEventListener('drop', event => {
-      event.preventDefault();
-      dropZone.classList.remove('drag');
-      addFiles(event.dataTransfer.files);
-    });
-    processButton.addEventListener('click', processFiles);
-    cancelButton.addEventListener('click', () => {
-      cancelled = true;
-      cancelButton.disabled = true;
-      summary.textContent = '正在取消：当前尝试结束后停止。';
-    });
-    clearButton.addEventListener('click', () => {
-      files = [];
-      results = [];
-      renderFiles();
-      renderResults();
+
       updateControls();
-    });
-    saveFolderButton.addEventListener('click', saveAllToFolder);
-
-    if (new URLSearchParams(location.search).has('selftest')) {
-      const target = configuredTargetBytes();
-      const passed = target === 5 * 1024 ** 2
-        && safeBaseName('测试 文件.PDF') === '测试 文件'
-        && typeof PDFDocument.create === 'function'
-        && typeof getPDFDocument === 'function';
-      document.documentElement.dataset.targetPdfSelfTest = passed ? 'pass' : 'fail';
-      summary.textContent = passed ? '自检通过：目标大小、文件名和压缩参数正常。' : '自检失败。';
-    }
-
-    updateControls();
-  </script>
-</body>
+    </script>
+  </body>
 </html>

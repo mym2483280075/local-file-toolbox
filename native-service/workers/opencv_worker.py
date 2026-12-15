@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 MAX_INPUT_PIXELS = 80_000_000
+MAX_OUTPUT_PAGE_PIXELS = 100_000_000
 MAX_SKEW_DEGREES = 15.0
 DETECTION_WORK_EDGE = 720
 MIN_DOCUMENT_AREA_RATIO = 0.22
@@ -358,6 +359,21 @@ def warning(code: str, message: str) -> dict[str, str]:
     return {"code": code, "message": message}
 
 
+def oriented_rgb(source: Image.Image) -> Image.Image:
+    oriented = ImageOps.exif_transpose(source)
+    if oriented.mode in {"RGBA", "LA"} or "transparency" in oriented.info:
+        rgba = oriented.convert("RGBA")
+        try:
+            white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            try:
+                return Image.alpha_composite(white, rgba).convert("RGB")
+            finally:
+                white.close()
+        finally:
+            rgba.close()
+    return oriented.convert("RGB")
+
+
 def deskew(
     input_path: Path,
     output_path: Path,
@@ -368,8 +384,8 @@ def deskew(
     with Image.open(input_path) as source:
         if source.width * source.height > MAX_INPUT_PIXELS:
             raise ValueError("Image exceeds the 80 megapixel safety limit.")
-        oriented = ImageOps.exif_transpose(source).convert("RGB")
-        image = np.asarray(oriented)
+        rgb = oriented_rgb(source)
+        image = np.asarray(rgb)
 
     detected_angle = detect_skew(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY))
     corrected = threshold > 0 and abs(detected_angle) >= threshold
@@ -416,8 +432,8 @@ def to_pdf_a4(
     with Image.open(input_path) as source:
         if source.width * source.height > MAX_INPUT_PIXELS:
             raise ValueError("Image exceeds the 80 megapixel safety limit.")
-        oriented = ImageOps.exif_transpose(source).convert("RGB")
-        image = np.asarray(oriented)
+        rgb = oriented_rgb(source)
+        image = np.asarray(rgb)
 
     result = image
     document_area_ratio = 0.0
@@ -456,6 +472,11 @@ def to_pdf_a4(
 
     page_width = round(page_width_mm / 25.4 * dpi)
     page_height = round(page_height_mm / 25.4 * dpi)
+    if page_width * page_height > MAX_OUTPUT_PAGE_PIXELS:
+        raise ValueError(
+            f"Output page {page_width}x{page_height} exceeds the "
+            f"{MAX_OUTPUT_PAGE_PIXELS} pixel safety limit."
+        )
     margin = max(1, round(margin_mm / 25.4 * dpi))
     if margin * 2 >= min(page_width, page_height):
         raise ValueError("Page margins leave no usable content area.")

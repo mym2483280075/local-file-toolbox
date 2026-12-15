@@ -12,6 +12,7 @@ B1 是首版稳定组合，优先保证许可证清晰、依赖可控和核心�
 | [pikepdf](https://github.com/pikepdf/pikepdf)                 | Python PDF 读写和元数据处理 | MPL-2.0                            | 原生服务已接入，固定 `10.18.4`           |
 | [PDFium / pypdfium2](https://pdfium.googlesource.com/pdfium/) | PDF 原生渲染                | BSD-3-Clause / Apache-2.0          | 上游已使用 PDFium                        |
 | [PDF.js](https://github.com/mozilla/pdf.js)                   | 浏览器 PDF 渲染             | Apache-2.0                         | 上游已使用                               |
+| [CoherentPDF](https://www.coherentpdf.com/)                   | 小文件合并与按书签拆分      | AGPL-3.0-only                      | 随 B1 产物本地打包                       |
 | [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF)              | 可搜索 PDF 处理流程         | MPL-2.0                            | 原生服务已接入，固定 `17.15.1`           |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract)       | 中英文 OCR                  | Apache-2.0                         | 原生服务固定 `5.5.3`；浏览器 WASM 已内置 |
 | [libvips](https://github.com/libvips/libvips)                 | 批量图片压缩和格式转换      | LGPL-2.1-or-later                  | 原生服务已接入，固定 `8.19.0`            |
@@ -45,7 +46,8 @@ B1 是首版稳定组合，优先保证许可证清晰、依赖可控和核心�
 
 - 只构建白名单中的核心页面。
 - 首页只显示白名单工具。
-- 禁用 HEIC、PyMuPDF、Ghostscript 和 CoherentPDF 的运行时加载。
+- 内置固定版本的 CoherentPDF 供小文件合并与按书签拆分使用；禁用 HEIC、PyMuPDF、
+  Ghostscript 以及 CoherentPDF 的外部/CDN 运行时加载。
 - 从 B1 产物中移除 Hyper Compress、PDF 注释查看器、source map 和营销文件。
 - 将 Tesseract worker、核心 WASM、中英文语言包和中英文字体固定到安装包。
 - 构建时校验 OCR 资源的 SHA-256。

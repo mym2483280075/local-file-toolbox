@@ -14,15 +14,31 @@ export function validateUpdateUrl(value) {
   if (url.username || url.password) {
     throw new Error('LFT_UPDATE_URL must not contain embedded credentials.');
   }
-  if (
-    url.hostname === 'localhost' ||
-    url.hostname === '127.0.0.1' ||
-    url.hostname === '::1' ||
-    url.hostname.endsWith('.localhost')
-  ) {
+  if (url.search || url.hash) {
+    throw new Error(
+      'LFT_UPDATE_URL must be a clean base URL without query or fragment.'
+    );
+  }
+  if (isLoopbackHostname(url.hostname)) {
     throw new Error('LFT_UPDATE_URL must not point at a loopback host.');
   }
   return `${url.href.replace(/\/+$/, '')}/`;
+}
+
+function isLoopbackHostname(hostname) {
+  const normalized = hostname
+    .toLowerCase()
+    .replace(/^\[/, '')
+    .replace(/\]$/, '');
+  return (
+    normalized === 'localhost' ||
+    normalized.endsWith('.localhost') ||
+    normalized === '::1' ||
+    normalized === '::' ||
+    normalized === '0.0.0.0' ||
+    /^127(?:\.\d{1,3}){3}$/.test(normalized) ||
+    /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(normalized)
+  );
 }
 
 export function resolveSigningMode(env = process.env) {
@@ -145,7 +161,7 @@ export function withStagingPercentage(latestYaml, percentage) {
     0,
     `stagingPercentage: ${percentage}`
   );
-  return withoutPrevious.join(newline).replace(/\n*$/, newline);
+  return withoutPrevious.join(newline).replace(/(?:\r?\n)*$/, newline);
 }
 
 function requireValue(value, name) {

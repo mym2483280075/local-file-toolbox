@@ -288,7 +288,7 @@ async function applyRotations() {
       pageState.rotations
     );
     downloadFile(
-      new Blob([rotatedPdfBytes.buffer as ArrayBuffer], {
+      new Blob([rotatedPdfBytes.slice().buffer as ArrayBuffer], {
         type: 'application/pdf',
       }),
       pageState.file.name

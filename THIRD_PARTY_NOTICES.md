@@ -4,26 +4,27 @@
 
 ## 已选 B1 组件
 
-| 项目                      | 作者/维护者                                | 许可证                                   | 来源                                                    |
-| ------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
-| BentoPDF                  | alam00000 与 BentoPDF contributors         | AGPL-3.0-only                            | <https://github.com/alam00000/bentopdf>                 |
-| Electron `45.7.0`         | OpenJS Foundation 与 Electron contributors | MIT                                      | <https://github.com/electron/electron>                  |
-| Chromium                  | The Chromium Authors                       | BSD-3-Clause 及随二进制分发的组件许可证  | <https://www.chromium.org/>                             |
-| electron-updater `6.8.12` | electron-builder contributors              | MIT                                      | <https://github.com/electron-userland/electron-builder> |
-| qpdf `12.4.3`             | QPDF contributors                          | Apache-2.0                               | <https://github.com/qpdf/qpdf>                          |
-| pdfcpu `0.16.4`           | pdfcpu contributors                        | Apache-2.0                               | <https://github.com/pdfcpu/pdfcpu>                      |
-| pikepdf `10.18.4`         | pikepdf contributors                       | MPL-2.0                                  | <https://github.com/pikepdf/pikepdf>                    |
-| PDFium                    | The PDFium Authors                         | BSD-3-Clause，文件内另有 Apache-2.0 组件 | <https://pdfium.googlesource.com/pdfium/>               |
-| PDF.js                    | Mozilla 与 PDF.js contributors             | Apache-2.0                               | <https://github.com/mozilla/pdf.js>                     |
-| OCRmyPDF `17.15.1`        | OCRmyPDF contributors                      | MPL-2.0                                  | <https://github.com/ocrmypdf/OCRmyPDF>                  |
-| Tesseract `5.5.3`         | Tesseract contributors                     | Apache-2.0                               | <https://github.com/tesseract-ocr/tesseract>            |
-| Tesseract.js              | Tesseract.js contributors                  | Apache-2.0                               | <https://github.com/naptha/tesseract.js>                |
-| tesseract.js-core         | Tesseract.js contributors                  | Apache-2.0                               | <https://github.com/naptha/tesseract.js-core>           |
-| tessdata_fast 中英文数据  | Tesseract contributors                     | Apache-2.0                               | <https://github.com/tesseract-ocr/tessdata_fast>        |
-| Noto Sans / Noto Sans CJK | Google Noto contributors                   | SIL Open Font License 1.1                | <https://github.com/notofonts/noto-fonts>               |
-| libvips `8.19.0`          | libvips contributors                       | LGPL-2.1-or-later                        | <https://github.com/libvips/libvips>                    |
-| OpenCV `5.1.0`            | OpenCV contributors                        | Apache-2.0                               | <https://github.com/opencv/opencv>                      |
-| LibreOffice               | The Document Foundation 与贡献者           | 以 MPL-2.0 为主，安装包含其他开源许可证  | <https://www.libreoffice.org/about-us/licenses/>        |
+| 项目                        | 作者/维护者                                | 许可证                                   | 来源                                                    |
+| --------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
+| BentoPDF                    | alam00000 与 BentoPDF contributors         | AGPL-3.0-only                            | <https://github.com/alam00000/bentopdf>                 |
+| Electron `45.7.0`           | OpenJS Foundation 与 Electron contributors | MIT                                      | <https://github.com/electron/electron>                  |
+| Chromium                    | The Chromium Authors                       | BSD-3-Clause 及随二进制分发的组件许可证  | <https://www.chromium.org/>                             |
+| electron-updater `6.8.12`   | electron-builder contributors              | MIT                                      | <https://github.com/electron-userland/electron-builder> |
+| qpdf `12.4.3`               | QPDF contributors                          | Apache-2.0                               | <https://github.com/qpdf/qpdf>                          |
+| pdfcpu `0.16.4`             | pdfcpu contributors                        | Apache-2.0                               | <https://github.com/pdfcpu/pdfcpu>                      |
+| pikepdf `10.18.4`           | pikepdf contributors                       | MPL-2.0                                  | <https://github.com/pikepdf/pikepdf>                    |
+| PDFium                      | The PDFium Authors                         | BSD-3-Clause，文件内另有 Apache-2.0 组件 | <https://pdfium.googlesource.com/pdfium/>               |
+| PDF.js                      | Mozilla 与 PDF.js contributors             | Apache-2.0                               | <https://github.com/mozilla/pdf.js>                     |
+| CoherentPDF（随包 cpdf.js） | Coherent Graphics Ltd. 与 BentoPDF         | AGPL-3.0-only                            | <https://www.coherentpdf.com/>                          |
+| OCRmyPDF `17.15.1`          | OCRmyPDF contributors                      | MPL-2.0                                  | <https://github.com/ocrmypdf/OCRmyPDF>                  |
+| Tesseract `5.5.3`           | Tesseract contributors                     | Apache-2.0                               | <https://github.com/tesseract-ocr/tesseract>            |
+| Tesseract.js                | Tesseract.js contributors                  | Apache-2.0                               | <https://github.com/naptha/tesseract.js>                |
+| tesseract.js-core           | Tesseract.js contributors                  | Apache-2.0                               | <https://github.com/naptha/tesseract.js-core>           |
+| tessdata_fast 中英文数据    | Tesseract contributors                     | Apache-2.0                               | <https://github.com/tesseract-ocr/tessdata_fast>        |
+| Noto Sans / Noto Sans CJK   | Google Noto contributors                   | SIL Open Font License 1.1                | <https://github.com/notofonts/noto-fonts>               |
+| libvips `8.19.0`            | libvips contributors                       | LGPL-2.1-or-later                        | <https://github.com/libvips/libvips>                    |
+| OpenCV `5.1.0`              | OpenCV contributors                        | Apache-2.0                               | <https://github.com/opencv/opencv>                      |
+| LibreOffice                 | The Document Foundation 与贡献者           | 以 MPL-2.0 为主，安装包含其他开源许可证  | <https://www.libreoffice.org/about-us/licenses/>        |
 
 pikepdf 原生 Python 运行时同时固定以下依赖：
 

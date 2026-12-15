@@ -64,6 +64,9 @@ interface PreparedResult {
 
 const MAX_FILES = 100;
 const SUPPORTED_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
+const RESERVED_WINDOWS_NAME =
+  /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
+const UTF8_ENCODER = new TextEncoder();
 const PAPER_PRESETS: Record<string, { width: number; height: number }> = {
   a4: { width: 210, height: 297 },
   'a4-landscape': { width: 297, height: 210 },
@@ -143,12 +146,21 @@ function localDateStamp(): string {
 }
 
 function safeBaseName(value: string): string {
-  const cleaned = value
+  let cleaned = value
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
     .replace(/[. ]+$/g, '')
-    .trim()
-    .slice(0, 120);
-  return cleaned || '提交材料';
+    .trim();
+  if (!cleaned) return '提交材料';
+  if (RESERVED_WINDOWS_NAME.test(cleaned)) cleaned = `_${cleaned}`;
+  let bytes = 0;
+  let truncated = '';
+  for (const character of cleaned) {
+    const characterBytes = UTF8_ENCODER.encode(character).length;
+    if (bytes + characterBytes > 200) break;
+    truncated += character;
+    bytes += characterBytes;
+  }
+  return truncated.replace(/[. ]+$/g, '').trim() || '提交材料';
 }
 
 function configuredOutputBase(): string {
@@ -197,11 +209,11 @@ async function saveBlob(
   suggestedName: string,
   description: string,
   extensions: string[]
-) {
+): Promise<boolean> {
   const pickerWindow = window as SavePickerWindow;
   if (!pickerWindow.showSaveFilePicker) {
     downloadFile(blob, suggestedName);
-    return;
+    return true;
   }
   try {
     const handle = await pickerWindow.showSaveFilePicker({
@@ -218,8 +230,11 @@ async function saveBlob(
     const writable = await handle.createWritable();
     await writable.write(blob);
     await writable.close();
+    return true;
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return;
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return false;
+    }
     throw error;
   }
 }
@@ -732,13 +747,18 @@ async function createQualityReportPdf(result: PreparedResult): Promise<Blob> {
   for (const sourceLine of qualityReportLines(result)) {
     const fontSize = firstLine ? 36 : 21;
     const lineHeight = firstLine ? 50 : 32;
-    context!.font = `${
+    const font = `${
       firstLine ? '700' : '400'
     } ${fontSize}px "Microsoft YaHei", "Segoe UI", sans-serif`;
+    context!.font = font;
     context!.fillStyle = firstLine ? '#111827' : '#374151';
     const wrapped = wrapCanvasText(context!, sourceLine, maxWidth);
     for (const line of wrapped) {
-      if (y + lineHeight > maxY) addPage();
+      if (y + lineHeight > maxY) {
+        addPage();
+        context!.font = font;
+        context!.fillStyle = '#374151';
+      }
       context!.fillText(line, margin, y + fontSize);
       y += lineHeight;
       firstLine = false;
@@ -768,7 +788,13 @@ async function createQualityReportPdf(result: PreparedResult): Promise<Blob> {
 async function savePreparedPdf() {
   if (!prepared) return;
   try {
-    await saveBlob(prepared.blob, prepared.filename, '整理后的 PDF', ['.pdf']);
+    const saved = await saveBlob(
+      prepared.blob,
+      prepared.filename,
+      '整理后的 PDF',
+      ['.pdf']
+    );
+    if (!saved) return;
     status.textContent = trText('PDF 已保存：{{name}}', {
       name: prepared.filename,
     });
@@ -787,8 +813,10 @@ function saveQualityJson() {
   );
   const name = `${reportBaseName()}-QA.json`;
   return saveBlob(blob, name, '质检报告 JSON', ['.json'])
-    .then(() => {
-      status.textContent = trText('质检 JSON 已保存：{{name}}', { name });
+    .then((saved) => {
+      if (saved) {
+        status.textContent = trText('质检 JSON 已保存：{{name}}', { name });
+      }
     })
     .catch((error) => {
       status.textContent = trText('保存质检 JSON 失败：{{error}}', {
@@ -802,7 +830,8 @@ async function saveQualityPdf() {
   try {
     const blob = await createQualityReportPdf(prepared);
     const name = `${reportBaseName()}-QA.pdf`;
-    await saveBlob(blob, name, '质检报告 PDF', ['.pdf']);
+    const saved = await saveBlob(blob, name, '质检报告 PDF', ['.pdf']);
+    if (!saved) return;
     status.textContent = trText('质检 PDF 已保存：{{name}}', { name });
   } catch (error) {
     status.textContent = trText('保存质检 PDF 失败：{{error}}', {

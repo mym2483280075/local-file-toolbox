@@ -8,8 +8,13 @@ const PROJECT_ROOT = path.resolve(
   '..'
 );
 const args = process.argv.slice(2);
+const updateChannel = process.env.LFT_UPDATE_CHANNEL?.trim() || 'latest';
+if (!/^[a-z0-9][a-z0-9._-]*$/i.test(updateChannel)) {
+  throw new Error('LFT_UPDATE_CHANNEL contains unsupported characters.');
+}
 const file = path.resolve(
-  argumentValue('--file') ?? path.join(PROJECT_ROOT, 'release', 'latest.yml')
+  argumentValue('--file') ??
+    path.join(PROJECT_ROOT, 'release', `${updateChannel}.yml`)
 );
 const percentageText = argumentValue('--percentage');
 const percentage = Number(percentageText);

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,22 @@ const DEFAULT_SANDBOX_LAUNCHER = path.join(
 );
 const OUTPUT_LIMIT = 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
+const MAX_PAGE_OUTPUT_PIXELS = 100_000_000;
+const WINDOWS_INVALID_FILENAME_CHARACTERS = /[<>:"/\\|?*\u0000-\u001f]/;
+const RESERVED_WINDOWS_NAMES = new Set([
+  'con',
+  'prn',
+  'aux',
+  'nul',
+  ...Array.from({ length: 9 }, (_, index) => `com${index + 1}`),
+  ...Array.from({ length: 9 }, (_, index) => `lpt${index + 1}`),
+  'com¹',
+  'com²',
+  'com³',
+  'lpt¹',
+  'lpt²',
+  'lpt³',
+]);
 
 export const OPERATIONS = Object.freeze({
   'pdf.check': {
@@ -408,8 +425,9 @@ export class EngineError extends Error {
 
 export async function hashFile(filePath) {
   const hash = createHash('sha256');
-  const contents = await readFile(filePath);
-  hash.update(contents);
+  for await (const chunk of createReadStream(filePath)) {
+    hash.update(chunk);
+  }
   return hash.digest('hex');
 }
 
@@ -1239,13 +1257,13 @@ function normalizeExtractPagesOptions(options) {
     options.pageCount > 10_000 ||
     !Array.isArray(options.pages) ||
     options.pages.length === 0 ||
-    options.pages.length > 10_000 ||
+    options.pages.length > 2_000 ||
     typeof options.baseName !== 'string' ||
     options.baseName.length === 0 ||
     options.baseName.length > 120 ||
     options.baseName === '.' ||
     options.baseName === '..' ||
-    /[\\/\0]/.test(options.baseName) ||
+    WINDOWS_INVALID_FILENAME_CHARACTERS.test(options.baseName) ||
     Object.keys(options).some(
       (key) => key !== 'pageCount' && key !== 'pages' && key !== 'baseName'
     )
@@ -1336,22 +1354,29 @@ function normalizeSplitGroupsOptions(options) {
   });
 
   const fileNames = options.fileNames.map((name) => {
+    if (typeof name !== 'string') {
+      throw new EngineError(
+        'INVALID_FILE_NAME',
+        'Split entry names must be unique, safe .pdf names.'
+      );
+    }
+    const normalizedName = name.toLowerCase();
     if (
-      typeof name !== 'string' ||
       name.length === 0 ||
       name.length > 240 ||
       name.endsWith('.') ||
       name.endsWith(' ') ||
-      /[\\/\0]/.test(name) ||
+      WINDOWS_INVALID_FILENAME_CHARACTERS.test(name) ||
+      RESERVED_WINDOWS_NAMES.has(name.split('.')[0].toLowerCase()) ||
       !name.toLowerCase().endsWith('.pdf') ||
-      seenNames.has(name)
+      seenNames.has(normalizedName)
     ) {
       throw new EngineError(
         'INVALID_FILE_NAME',
         'Split entry names must be unique, safe .pdf names.'
       );
     }
-    seenNames.add(name);
+    seenNames.add(normalizedName);
     return name;
   });
   return { pageCount: options.pageCount, groups, fileNames };
@@ -1572,10 +1597,11 @@ function normalizeA4PdfOptions(options) {
 
   const threshold = options.threshold ?? 0.5;
   if (
-    typeof threshold !== 'number' ||
-    !Number.isFinite(threshold) ||
-    threshold < 0.1 ||
-    threshold > 15
+    deskew &&
+    (typeof threshold !== 'number' ||
+      !Number.isFinite(threshold) ||
+      threshold < 0.1 ||
+      threshold > 15)
   ) {
     throw new EngineError(
       'INVALID_OPTIONS',
@@ -1617,6 +1643,7 @@ function normalizeA4PdfOptions(options) {
       'Page width and height must be 50-1000 mm and leave room for the margins.'
     );
   }
+  assertPageOutputSize(pageWidthMm, pageHeightMm, dpi);
 
   return {
     deskew,
@@ -1740,6 +1767,7 @@ function normalizeSubmissionOptions(options) {
       'Submission page width and height must be 50-1000 mm and leave room for the margins.'
     );
   }
+  assertPageOutputSize(pageWidthMm, pageHeightMm, dpi);
 
   const targetBytes = options.targetBytes ?? 0;
   if (
@@ -1767,4 +1795,15 @@ function normalizeSubmissionOptions(options) {
     targetBytes,
     marginMm,
   };
+}
+
+function assertPageOutputSize(widthMm, heightMm, dpi) {
+  const width = Math.ceil((widthMm / 25.4) * dpi);
+  const height = Math.ceil((heightMm / 25.4) * dpi);
+  if (width * height > MAX_PAGE_OUTPUT_PIXELS) {
+    throw new EngineError(
+      'INVALID_OPTIONS',
+      `Page output ${width}x${height} exceeds the ${MAX_PAGE_OUTPUT_PIXELS} pixel safety limit.`
+    );
+  }
 }

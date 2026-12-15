@@ -56,6 +56,12 @@ const SESSION_STORAGE_KEY = 'local-file-toolbox-native-engine';
 const SESSION_HASH_KEY = 'native-engine';
 const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 const POLL_INTERVAL_MS = 250;
+const TERMINAL_TASK_STATUSES = new Set<NativeEngineTask['status']>([
+  'succeeded',
+  'failed',
+  'cancelled',
+  'interrupted',
+]);
 
 // ponytail: fixed size threshold; replace with memory/capability probing after
 // real-device benchmarks cover WASM peak memory.
@@ -107,41 +113,48 @@ export function validateNativeEngineSession(
   }
 }
 
-export function readNativeEngineSession(): NativeEngineSession | null {
-  const injected = validateNativeEngineSession(
-    window.__LOCAL_FILE_TOOLBOX_ENGINE__
-  );
+export function readNativeEngineSession(
+  scope: Window = window
+): NativeEngineSession | null {
+  const injected = findInjectedNativeEngineSession(scope);
   if (injected) return injected;
 
-  const fromHash = readSessionFromHash();
+  const fromHash = readSessionFromHash(scope);
   if (fromHash) {
     try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(fromHash));
+      scope.sessionStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify(fromHash)
+      );
     } catch {
       // In-memory use still works when storage is unavailable.
     }
-    if (!removeSessionHash()) {
-      clearNativeEngineSession();
+    if (!removeSessionHash(scope)) {
+      clearNativeEngineSession(scope);
       return null;
     }
     return fromHash;
   }
 
   try {
-    const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    const stored = scope.sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!stored) return null;
     const session = validateNativeEngineSession(JSON.parse(stored));
-    if (!session) sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    if (!session) scope.sessionStorage.removeItem(SESSION_STORAGE_KEY);
     return session;
   } catch {
     return null;
   }
 }
 
-export function clearNativeEngineSession() {
-  delete window.__LOCAL_FILE_TOOLBOX_ENGINE__;
+export function clearNativeEngineSession(scope: Window = window) {
   try {
-    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    delete scope.__LOCAL_FILE_TOOLBOX_ENGINE__;
+  } catch {
+    // Context-bridge properties may be non-configurable.
+  }
+  try {
+    scope.sessionStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
     // Nothing else is required when storage is unavailable.
   }
@@ -269,7 +282,7 @@ export class NativeEngineClient {
       };
     } finally {
       if (task) {
-        await this.deleteTask(task.id).catch(() => {});
+        await this.cleanupTask(task).catch(() => {});
       } else {
         await Promise.all(
           uploadIds.map((id) => this.deleteUpload(id).catch(() => {}))
@@ -325,11 +338,7 @@ export class NativeEngineClient {
           ),
         });
       }
-      if (
-        ['succeeded', 'failed', 'cancelled', 'interrupted'].includes(
-          task.status
-        )
-      ) {
+      if (TERMINAL_TASK_STATUSES.has(task.status)) {
         return task;
       }
       await delay(POLL_INTERVAL_MS, signal);
@@ -347,6 +356,28 @@ export class NativeEngineClient {
 
   private deleteUpload(id: string): Promise<Response> {
     return this.request(`/v1/uploads/${id}`, { method: 'DELETE' });
+  }
+
+  private async cleanupTask(task: NativeEngineTask) {
+    let current = task;
+    if (!TERMINAL_TASK_STATUSES.has(current.status)) {
+      await this.request(`/v1/tasks/${current.id}/cancel`, {
+        method: 'POST',
+      }).catch(() => {});
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        try {
+          const response = await this.request(`/v1/tasks/${current.id}`);
+          current = (await response.json()) as NativeEngineTask;
+          if (TERMINAL_TASK_STATUSES.has(current.status)) break;
+        } catch {
+          break;
+        }
+        await delay(POLL_INTERVAL_MS);
+      }
+    }
+    if (TERMINAL_TASK_STATUSES.has(current.status)) {
+      await this.deleteTask(current.id);
+    }
   }
 
   private async request(
@@ -391,8 +422,28 @@ function nativeUploadContentType(file: File): string {
   return 'application/pdf';
 }
 
-function readSessionFromHash(): NativeEngineSession | null {
-  const params = new URLSearchParams(window.location.hash.slice(1));
+function findInjectedNativeEngineSession(
+  scope: Window
+): NativeEngineSession | null {
+  let current: Window | null = scope;
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    try {
+      const candidate = validateNativeEngineSession(
+        current.__LOCAL_FILE_TOOLBOX_ENGINE__
+      );
+      if (candidate) return candidate;
+      const parent = current.parent;
+      if (!parent || parent === current) break;
+      current = parent;
+    } catch {
+      break;
+    }
+  }
+  return null;
+}
+
+function readSessionFromHash(scope: Window): NativeEngineSession | null {
+  const params = new URLSearchParams(scope.location.hash.slice(1));
   const encoded = params.get(SESSION_HASH_KEY);
   if (!encoded) return null;
   try {
@@ -410,14 +461,14 @@ function readSessionFromHash(): NativeEngineSession | null {
   }
 }
 
-function removeSessionHash(): boolean {
-  const url = new URL(window.location.href);
+function removeSessionHash(scope: Window): boolean {
+  const url = new URL(scope.location.href);
   const params = new URLSearchParams(url.hash.slice(1));
   params.delete(SESSION_HASH_KEY);
   const remaining = params.toString();
   url.hash = remaining ? `#${remaining}` : '';
   try {
-    window.history.replaceState(null, '', url);
+    scope.history.replaceState(null, '', url);
     return true;
   } catch {
     return false;

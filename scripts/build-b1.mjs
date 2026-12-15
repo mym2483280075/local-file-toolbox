@@ -3,8 +3,9 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
-const root = process.cwd();
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const profile = JSON.parse(
   fs.readFileSync(path.join(root, 'config', 'b1-profile.json'), 'utf8')
 );
@@ -54,31 +55,38 @@ const csp = [
   "frame-ancestors 'self'",
   "form-action 'self'",
 ].join('; ');
-const commonHeaders = [
-  `Content-Security-Policy: ${csp}`,
-  'X-Frame-Options: SAMEORIGIN',
-  'X-Content-Type-Options: nosniff',
-  'X-XSS-Protection: 1; mode=block',
-  'Referrer-Policy: strict-origin-when-cross-origin',
-  'Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()',
-  'Cross-Origin-Opener-Policy: same-origin',
-  'Cross-Origin-Embedder-Policy: credentialless',
-  'Cross-Origin-Resource-Policy: cross-origin',
+const commonHeaderPairs = [
+  ['Content-Security-Policy', csp],
+  ['X-Frame-Options', 'SAMEORIGIN'],
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-XSS-Protection', '1; mode=block'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+  [
+    'Permissions-Policy',
+    'geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()',
+  ],
+  ['Cross-Origin-Opener-Policy', 'same-origin'],
+  ['Cross-Origin-Embedder-Policy', 'credentialless'],
+  ['Cross-Origin-Resource-Policy', 'cross-origin'],
 ];
 fs.writeFileSync(
   path.join(dist, '_headers'),
-  `/*\n${commonHeaders.map((header) => `  ${header}`).join('\n')}\n`
+  `/*\n${commonHeaderPairs
+    .map(([name, value]) => `  ${name}: ${value}`)
+    .join('\n')}\n`
 );
 fs.writeFileSync(
   path.join(root, 'security-headers.conf'),
-  `${commonHeaders
-    .map((header) => `add_header ${header} always;`)
+  `${commonHeaderPairs
+    .map(
+      ([name, value]) =>
+        `add_header ${name} "${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}" always;`
+    )
     .join('\n')}\n`
 );
 
 const removeFromDist = [
   'CHANGELOG.md',
-  'coherentpdf.browser.min.js',
   'funding.json',
   'robots.txt',
   'sitemap.xml',
@@ -108,6 +116,7 @@ const required = [
   'submission-prepare.html',
   'merge-pdf.html',
   'ocr-pdf.html',
+  'coherentpdf.browser.min.js',
   'toolbox-tools.json',
 ];
 const forbidden = [
@@ -184,6 +193,21 @@ fs.writeFileSync(
   path.join(dist, 'ocr', 'SHA256SUMS'),
   `${checksumLines.join('\n')}\n`
 );
+
+const bundledAssetHashes = {
+  'coherentpdf.browser.min.js':
+    '97851CB548B73CE1261991A2C0F8EFD22ADE1FED3502C868BC72DB01CB85EC44',
+};
+for (const [relative, expected] of Object.entries(bundledAssetHashes)) {
+  const actual = createHash('sha256')
+    .update(fs.readFileSync(path.join(dist, relative)))
+    .digest('hex')
+    .toUpperCase();
+  if (actual !== expected) {
+    console.error(`Bundled asset checksum mismatch: ${relative}`);
+    process.exit(1);
+  }
+}
 
 for (const file of ['LICENSE', 'SOURCE.md', 'THIRD_PARTY_NOTICES.md']) {
   fs.copyFileSync(path.join(root, file), path.join(dist, file));

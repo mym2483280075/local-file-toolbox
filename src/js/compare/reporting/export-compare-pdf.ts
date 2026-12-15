@@ -342,7 +342,7 @@ export async function exportComparePdf(
   }
 
   const pdfBytes = await outDoc.save();
-  const blob = new Blob([pdfBytes.buffer as ArrayBuffer], {
+  const blob = new Blob([pdfBytes.slice().buffer as ArrayBuffer], {
     type: 'application/pdf',
   });
   downloadFile(blob, 'bentopdf-compare-export.pdf');

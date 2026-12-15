@@ -519,6 +519,9 @@
         'image/bmp': 'bmp',
         'image/avif': 'avif',
       };
+      const RESERVED_WINDOWS_NAME =
+        /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
+      const UTF8_ENCODER = new TextEncoder();
 
       function bytes(value) {
         if (!Number.isFinite(value) || value < 0) return '-';
@@ -562,10 +565,32 @@
           .trim();
       }
 
+      function truncateUtf8(value, maxBytes) {
+        let result = '';
+        let bytes = 0;
+        for (const character of value) {
+          const size = UTF8_ENCODER.encode(character).length;
+          if (bytes + size > maxBytes) break;
+          result += character;
+          bytes += size;
+        }
+        return result;
+      }
+
       function outputFileName(file, finalExtension) {
         const prefix = safeFilePart(namePrefixInput.value);
         const suffix = safeFilePart(nameSuffixInput.value);
-        return `${prefix}${safeFilePart(baseName(file)) || 'image'}${suffix}.${finalExtension}`;
+        let stem =
+          `${prefix}${safeFilePart(baseName(file)) || 'image'}${suffix}`
+            .replace(/[. ]+$/g, '')
+            .trim();
+        if (!stem) stem = 'image';
+        if (RESERVED_WINDOWS_NAME.test(stem)) stem = `_${stem}`;
+        stem =
+          truncateUtf8(stem, 180)
+            .replace(/[. ]+$/g, '')
+            .trim() || 'image';
+        return `${stem}.${finalExtension}`;
       }
 
       function fileKey(file) {
@@ -891,7 +916,9 @@
             });
             if (native) {
               const preserve =
-                keepSmaller.checked && native.blob.size >= file.size;
+                !useNativeDeskew &&
+                keepSmaller.checked &&
+                native.blob.size >= file.size;
               const dimensions = preserve
                 ? await imageDimensions(file)
                 : await imageDimensions(native.blob);
@@ -1040,23 +1067,45 @@
               ? `未达到 ${bytes(result.targetBytes)}，已尽量压缩`
               : '已压缩';
           const statusClass =
-            result.targetBytes > 0 && !result.targetMet
-              ? ' class="target-miss"'
-              : '';
+            result.targetBytes > 0 && !result.targetMet ? 'target-miss' : '';
           const row = document.createElement('tr');
-          row.innerHTML = `
-          <td class="name" title="${result.originalName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')}">${result.outputName.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</td>
-          <td>${bytes(result.originalSize)}</td>
-          <td>${bytes(result.outputSize)}<br><small>${result.width} × ${result.height}</small></td>
-          <td class="${saved > 0 ? 'saved' : 'kept'}">${saved > 0 ? `-${savedPercent.toFixed(1)}%` : '0%'}</td>
-          <td${statusClass}>${statusText}</td>
-          <td><button type="button">下载</button></td>
-        `;
-          row
-            .querySelector('button')
-            .addEventListener('click', () =>
-              downloadBlob(result.blob, result.outputName)
-            );
+          const nameCell = document.createElement('td');
+          nameCell.className = 'name';
+          nameCell.title = result.originalName;
+          nameCell.textContent = result.outputName;
+          const originalCell = document.createElement('td');
+          originalCell.textContent = bytes(result.originalSize);
+          const outputCell = document.createElement('td');
+          outputCell.append(
+            bytes(result.outputSize),
+            document.createElement('br')
+          );
+          const dimensions = document.createElement('small');
+          dimensions.textContent = `${result.width} × ${result.height}`;
+          outputCell.append(dimensions);
+          const savedCell = document.createElement('td');
+          savedCell.className = saved > 0 ? 'saved' : 'kept';
+          savedCell.textContent =
+            saved > 0 ? `-${savedPercent.toFixed(1)}%` : '0%';
+          const statusCell = document.createElement('td');
+          if (statusClass) statusCell.className = statusClass;
+          statusCell.textContent = statusText;
+          const actionCell = document.createElement('td');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = '下载';
+          button.addEventListener('click', () =>
+            downloadBlob(result.blob, result.outputName)
+          );
+          actionCell.append(button);
+          row.append(
+            nameCell,
+            originalCell,
+            outputCell,
+            savedCell,
+            statusCell,
+            actionCell
+          );
           resultsBody.appendChild(row);
         }
 
@@ -1208,8 +1257,9 @@
       }
 
       function uniqueArchiveName(name, used) {
-        if (!used.has(name)) {
-          used.add(name);
+        const key = name.toLowerCase();
+        if (!used.has(key)) {
+          used.add(key);
           return name;
         }
         const dot = name.lastIndexOf('.');
@@ -1219,8 +1269,8 @@
         let candidate;
         do {
           candidate = `${base} (${counter++})${suffix}`;
-        } while (used.has(candidate));
-        used.add(candidate);
+        } while (used.has(candidate.toLowerCase()));
+        used.add(candidate.toLowerCase());
         return candidate;
       }
 
@@ -1232,12 +1282,18 @@
         const stamp = dosDateTime();
         let offset = 0;
         let centralSize = 0;
+        if (items.length > 0xffff) {
+          throw new Error('ZIP 文件数量超过格式上限。');
+        }
 
         for (const item of items) {
           const data = new Uint8Array(await item.blob.arrayBuffer());
           const name = encoder.encode(
             uniqueArchiveName(item.outputName, usedNames)
           );
+          if (offset + 30 + name.length + data.length > 0xffffffff) {
+            throw new Error('ZIP 总大小超过 4 GiB 上限，请分批下载。');
+          }
           const checksum = crc32(data);
 
           const local = new Uint8Array(30 + name.length);
@@ -1274,6 +1330,9 @@
           centralParts.push(central);
           offset += local.length + data.length;
           centralSize += central.length;
+        }
+        if (offset + centralSize + 22 > 0xffffffff) {
+          throw new Error('ZIP 总大小超过 4 GiB 上限，请分批下载。');
         }
 
         const end = new Uint8Array(22);

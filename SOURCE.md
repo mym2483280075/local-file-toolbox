@@ -24,7 +24,8 @@
 - 移除上游专属的 Docker 发布、CLA、赞助商和引擎同步工作流。
 - 将 GitHub Pages 部署改为手动触发，避免首次推送时误部署。
 - 增加 B1 白名单构建，只打包核心工具页面和自建页面。
-- 禁用 HEIC、PyMuPDF、Ghostscript、CoherentPDF 和 Hyper Compress 的 B1 运行时加载。
+- 禁用 HEIC、PyMuPDF、Ghostscript、CoherentPDF 外部加载和 Hyper Compress 的 B1
+  运行时加载；随产物保留本地 CoherentPDF，用于小文件合并和书签拆分。
 - 内置 Tesseract Worker、核心 WASM、中英文语言包和中英文字体，并验证 SHA-256。
 - 将 B1 默认界面语言设为简体中文。
 - 新增只监听回环地址的原生引擎服务，支持随机令牌、Host/Origin 校验、显式目录授权、

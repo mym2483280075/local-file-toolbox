@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 
@@ -34,6 +34,7 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",
+  "frame-ancestors 'self'",
 ].join('; ');
 
 export async function startStaticServer({ root }) {
@@ -42,9 +43,10 @@ export async function startStaticServer({ root }) {
   if (!rootStat.isDirectory()) {
     throw new Error(`Desktop web root is not a directory: ${rootPath}`);
   }
+  const rootRealPath = await realpath(rootPath);
 
   const server = http.createServer((request, response) => {
-    void serveRequest(rootPath, request, response).catch(() => {
+    void serveRequest(rootRealPath, request, response).catch(() => {
       if (!response.headersSent) response.writeHead(500);
       if (!response.writableEnded) response.end();
     });
@@ -127,7 +129,14 @@ async function serveRequest(rootPath, request, response) {
     response.end();
     return;
   }
-  createReadStream(target, range ?? undefined).pipe(response);
+  const stream = createReadStream(target, range ?? undefined);
+  stream.once('error', () => {
+    if (!response.destroyed) response.destroy();
+  });
+  response.once('close', () => {
+    stream.destroy();
+  });
+  stream.pipe(response);
 }
 
 function isLocaleSegment(segment) {
@@ -180,8 +189,17 @@ async function resolveFile(rootPath, pathname) {
       continue;
     }
     try {
-      const fileStat = await stat(target);
-      if (fileStat.isFile()) return { target, fileStat };
+      const realTarget = await realpath(target);
+      const fromRealRoot = path.relative(rootPath, realTarget);
+      if (
+        fromRealRoot.startsWith('..') ||
+        path.isAbsolute(fromRealRoot) ||
+        fromRealRoot.includes('\0')
+      ) {
+        continue;
+      }
+      const fileStat = await stat(realTarget);
+      if (fileStat.isFile()) return { target: realTarget, fileStat };
     } catch (error) {
       if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
     }
@@ -196,7 +214,7 @@ function setSecurityHeaders(response) {
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  response.setHeader('X-Frame-Options', 'DENY');
+  response.setHeader('X-Frame-Options', 'SAMEORIGIN');
 }
 
 function parseRange(value, size) {

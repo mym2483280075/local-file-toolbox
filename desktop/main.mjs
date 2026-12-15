@@ -155,7 +155,7 @@ function createApplicationWindow() {
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(`${staticOrigin}/`)) event.preventDefault();
+    if (!isStaticApplicationUrl(url)) event.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-attach-webview', (event) => {
@@ -197,11 +197,23 @@ function configureSessionNetwork(nativeOrigin) {
 function registerDesktopIpc() {
   ipcMain.on('lft:get-native-session', (event) => {
     const trusted =
-      mainWindow && event.sender === mainWindow.webContents && nativeBaseUrl;
+      mainWindow &&
+      event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame &&
+      nativeBaseUrl;
     event.returnValue = trusted
       ? { baseUrl: nativeBaseUrl, token: nativeToken }
       : null;
   });
+}
+
+function isStaticApplicationUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.origin === staticOrigin && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 
 async function runSmokeTest() {

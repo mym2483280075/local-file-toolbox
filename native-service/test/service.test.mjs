@@ -17,7 +17,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
-import { createEngineService } from '../service.mjs';
+import { createEngineService, resolveExistingFile } from '../service.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -57,6 +57,31 @@ const FAKE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR4nGP8z8DQwMDAwMAEIkAYABglAYOd/VRoAAAAAElFTkSuQmCC',
   'base64'
 );
+
+test('Windows file virtualization keeps root-aligned input paths', async () => {
+  const temporary = await makeTemporaryWorkspace();
+  const root = path.join(temporary, 'root');
+  const filePath = path.join(root, 'document.pdf');
+  const virtualPath = path.join(temporary, 'virtual', 'document.pdf');
+  try {
+    await Promise.all([
+      mkdir(root, { recursive: true }),
+      mkdir(path.dirname(virtualPath), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(filePath, SAMPLE_PDF),
+      writeFile(virtualPath, SAMPLE_PDF),
+    ]);
+    const resolved = await resolveExistingFile(filePath, [root], 'input file', {
+      platform: 'win32',
+      realpath: async (value) =>
+        path.resolve(value) === path.resolve(filePath) ? virtualPath : value,
+    });
+    assert.equal(resolved, path.resolve(filePath));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
 
 test('service enforces token, origin, and input roots', async () => {
   await withService(async ({ baseUrl, token, outsideFile }) => {
@@ -312,6 +337,171 @@ test('submission options reject perspective correction without cropping', async 
   });
 });
 
+test('service rejects Windows-unsafe names and non-JSON content types', async () => {
+  await withService(async ({ baseUrl, token, inputFile, outputRoot }) => {
+    let response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: 'pdf.optimize',
+        inputPaths: [inputFile],
+        outputDirectory: outputRoot,
+        outputName: 'report.pdf:stream.pdf',
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'INVALID_OUTPUT_NAME');
+
+    response = await api(
+      baseUrl,
+      token,
+      `/v1/uploads?name=${encodeURIComponent('report:stream.pdf')}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: await readFile(SAMPLE_PDF),
+      }
+    );
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'INVALID_UPLOAD_NAME');
+
+    response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/jsonp' },
+      body: '{}',
+    });
+    assert.equal(response.status, 400);
+    assert.equal(
+      (await response.json()).error.code,
+      'JSON_CONTENT_TYPE_REQUIRED'
+    );
+  });
+});
+
+test('page and split validators enforce native safety limits', async () => {
+  await withService(async ({ baseUrl, token, inputFile, outputRoot }) => {
+    let response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: 'pdf.extract-pages',
+        inputPaths: [inputFile],
+        outputDirectory: outputRoot,
+        outputName: 'too-many.zip',
+        options: {
+          pageCount: 3000,
+          pages: Array.from({ length: 2001 }, (_, index) => index + 1),
+          baseName: 'document',
+        },
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'INVALID_OPTIONS');
+
+    response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: 'pdf.split-groups',
+        inputPaths: [inputFile],
+        outputDirectory: outputRoot,
+        outputName: 'split.zip',
+        options: {
+          pageCount: 2,
+          groups: [[1], [2]],
+          fileNames: ['bad:name.pdf', 'second.pdf'],
+        },
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'INVALID_FILE_NAME');
+  });
+});
+
+test('image page conversion accepts normalized deskew-disabled options', async () => {
+  await withService(async ({ baseUrl, token, inputRoot, outputRoot }) => {
+    const imagePath = path.join(inputRoot, 'source.png');
+    await writeFile(imagePath, FAKE_PNG);
+    const completed = await runTask(baseUrl, token, {
+      operation: 'image.to-pdf-a4',
+      inputPaths: [imagePath],
+      outputDirectory: outputRoot,
+      outputName: 'without-deskew.pdf',
+      options: {
+        deskew: false,
+        crop: false,
+        perspective: false,
+        removeShadow: false,
+        dpi: 200,
+        pageWidthMm: 210,
+        pageHeightMm: 297,
+        marginMm: 10,
+      },
+    });
+    assert.equal(completed.status, 'succeeded');
+  });
+});
+
+test('oversized PDFs are not merged when structure safety cannot be verified', async () => {
+  await withService(async ({ baseUrl, token, inputRoot, outputRoot }) => {
+    const first = path.join(inputRoot, 'oversized-source.pdf');
+    const second = path.join(inputRoot, 'second.pdf');
+    await Promise.all([
+      copyFile(SAMPLE_PDF, first),
+      copyFile(SAMPLE_PDF, second),
+    ]);
+    const response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: 'submission.prepare',
+        inputPaths: [first, second],
+        outputDirectory: outputRoot,
+        outputName: 'unsafe-mix.pdf',
+        options: { normalizePdf: true, ocr: false },
+      }),
+    });
+    assert.equal(response.status, 202);
+    const created = await response.json();
+    const completed = await waitForTask(baseUrl, token, created.id);
+    assert.equal(completed.status, 'failed');
+    assert.equal(completed.error.code, 'STRUCTURED_PDF_MERGE_UNSAFE');
+  });
+});
+
+test('bookmark split rejects destinations beyond the PDF page count', async () => {
+  await withService(async ({ baseUrl, token, inputRoot, outputRoot }) => {
+    const source = path.join(inputRoot, 'invalid-bookmarks-source.pdf');
+    await copyFile(SAMPLE_PDF, source);
+    const response = await api(baseUrl, token, '/v1/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        operation: 'pdf.split-bookmarks',
+        inputPaths: [source],
+        outputDirectory: outputRoot,
+        outputName: 'bookmarks.zip',
+        options: { pageCount: 2, level: 'all' },
+      }),
+    });
+    assert.equal(response.status, 202);
+    const created = await response.json();
+    const completed = await waitForTask(baseUrl, token, created.id);
+    assert.equal(completed.status, 'failed');
+    assert.equal(completed.error.code, 'INVALID_BOOKMARKS');
+  });
+});
+
+test('PDF input headers are accepted anywhere in the first 1024 bytes', async () => {
+  await withService(async ({ baseUrl, token, inputRoot }) => {
+    const source = path.join(inputRoot, 'leading-comment.pdf');
+    await writeFile(
+      source,
+      Buffer.concat([Buffer.alloc(64, 0x20), await readFile(SAMPLE_PDF)])
+    );
+    const completed = await runTask(baseUrl, token, {
+      operation: 'pdf.check',
+      inputPaths: [source],
+    });
+    assert.equal(completed.status, 'succeeded');
+  });
+});
+
 test('browser uploads run in managed storage and can be cleaned up', async () => {
   await withService(async ({ baseUrl, token, stateDir }) => {
     const uploadResponse = await api(
@@ -380,6 +570,61 @@ test('browser uploads run in managed storage and can be cleaned up', async () =>
     assert.equal(await fileExists(uploadedPath), false);
     assert.equal(await fileExists(uploadedMetadata), false);
     assert.equal(await fileExists(managedOutputPath), false);
+  });
+});
+
+test('deleting one task preserves uploads still used by another task', async () => {
+  await withService(async ({ baseUrl, token, stateDir }) => {
+    const uploadResponse = await api(
+      baseUrl,
+      token,
+      '/v1/uploads?name=shared.pdf',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: await readFile(SAMPLE_PDF),
+      }
+    );
+    assert.equal(uploadResponse.status, 201);
+    const upload = await uploadResponse.json();
+    const first = await runTask(baseUrl, token, {
+      operation: 'pdf.optimize',
+      uploadIds: [upload.uploadId],
+      outputName: 'shared-a.pdf',
+    });
+    const second = await runTask(baseUrl, token, {
+      operation: 'pdf.optimize',
+      uploadIds: [upload.uploadId],
+      outputName: 'shared-b.pdf',
+    });
+
+    let response = await api(baseUrl, token, `/v1/tasks/${first.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(response.status, 200);
+    const uploadedPath = path.join(
+      stateDir,
+      'uploads',
+      `${upload.uploadId}.pdf`
+    );
+    assert.equal(await fileExists(uploadedPath), true);
+
+    const third = await runTask(baseUrl, token, {
+      operation: 'pdf.optimize',
+      uploadIds: [upload.uploadId],
+      outputName: 'shared-c.pdf',
+    });
+    response = await api(baseUrl, token, `/v1/tasks/${second.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(await fileExists(uploadedPath), true);
+
+    response = await api(baseUrl, token, `/v1/tasks/${third.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(await fileExists(uploadedPath), false);
   });
 });
 
@@ -484,6 +729,29 @@ test('managed image uploads run a libvips task and return JPEG', async () => {
       ),
       false
     );
+  });
+});
+
+test('managed tasks derive output names from the original upload name', async () => {
+  await withService(async ({ baseUrl, token }) => {
+    const uploadResponse = await api(
+      baseUrl,
+      token,
+      '/v1/uploads?name=original-photo.png',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: FAKE_PNG,
+      }
+    );
+    assert.equal(uploadResponse.status, 201);
+    const upload = await uploadResponse.json();
+    const completed = await runTask(baseUrl, token, {
+      operation: 'image.resize-jpeg',
+      uploadIds: [upload.uploadId],
+      options: { maxEdge: 512, quality: 75 },
+    });
+    assert.equal(completed.result.file.name, 'original-photo-compressed.jpg');
   });
 });
 
@@ -961,6 +1229,42 @@ with Image.open(sys.argv[1]) as image:
       assert.equal(imageFormat, 'WEBP');
       assert.equal(Math.max(Number(resizedWidth), Number(resizedHeight)), 800);
       assert.equal(exifCount, '0');
+
+      const transparentImage = path.join(inputRoot, 'transparent.png');
+      await execFileAsync(OPENCV_PYTHON, [
+        '-c',
+        `
+from PIL import Image, ImageDraw
+import sys
+image = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
+draw = ImageDraw.Draw(image)
+draw.rectangle((130, 80, 470, 320), fill=(25, 45, 80, 255))
+image.save(sys.argv[1], "PNG")
+`,
+        transparentImage,
+      ]);
+      const transparentOutput = await runTask(baseUrl, service.token, {
+        operation: 'image.deskew-png',
+        inputPaths: [transparentImage],
+        outputDirectory: inputRoot,
+        outputName: 'transparent-deskewed.png',
+        options: { threshold: 0.5, maxEdge: 1200, quality: 80 },
+      });
+      const transparentPixel = await execFileAsync(OCR_PYTHON, [
+        '-c',
+        `
+from PIL import Image
+import sys
+with Image.open(sys.argv[1]) as image:
+    rgb = image.convert("RGB")
+    print(*rgb.getpixel((0, 0)))
+`,
+        path.join(inputRoot, transparentOutput.result.file.name),
+      ]);
+      assert.deepEqual(
+        transparentPixel.stdout.trim().split(/\s+/).map(Number),
+        [255, 255, 255]
+      );
 
       const skewedImage = path.join(inputRoot, 'skewed-document.png');
       const textFont = path.join(

@@ -413,7 +413,9 @@ async function saveChanges() {
 
     const pdfBytes = await newPdf.save();
     downloadFile(
-      new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' }),
+      new Blob([pdfBytes.slice().buffer as ArrayBuffer], {
+        type: 'application/pdf',
+      }),
       organizeState.file?.name || 'document.pdf'
     );
 

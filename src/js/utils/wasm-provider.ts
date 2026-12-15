@@ -22,20 +22,14 @@ function envOrDefault(envVar: string | undefined, fallback: string): string {
 
 const ENV_DEFAULTS: Record<WasmPackage, string> = {
   pymupdf: EXTERNAL_ENGINES_ENABLED
-    ? envOrDefault(
-        import.meta.env.VITE_WASM_PYMUPDF_URL,
-        CDN_DEFAULTS.pymupdf
-      )
+    ? envOrDefault(import.meta.env.VITE_WASM_PYMUPDF_URL, CDN_DEFAULTS.pymupdf)
     : '',
   ghostscript: EXTERNAL_ENGINES_ENABLED
-    ? envOrDefault(
-        import.meta.env.VITE_WASM_GS_URL,
-        CDN_DEFAULTS.ghostscript
-      )
+    ? envOrDefault(import.meta.env.VITE_WASM_GS_URL, CDN_DEFAULTS.ghostscript)
     : '',
   cpdf: EXTERNAL_ENGINES_ENABLED
     ? envOrDefault(import.meta.env.VITE_WASM_CPDF_URL, CDN_DEFAULTS.cpdf)
-    : '',
+    : import.meta.env.BASE_URL || '/',
 };
 
 function hostnameOf(url: string): string | null {
@@ -152,7 +146,11 @@ class WasmProviderManager {
   }
 
   getUrl(packageName: WasmPackage): string | undefined {
-    if (!EXTERNAL_ENGINES_ENABLED) return undefined;
+    if (!EXTERNAL_ENGINES_ENABLED) {
+      return packageName === 'cpdf'
+        ? this.getEnvDefault(packageName)
+        : undefined;
+    }
     const stored = this.config[packageName];
     if (stored) {
       if (this.isTrustedUrl(stored)) return stored;
@@ -190,7 +188,9 @@ class WasmProviderManager {
   }
 
   isConfigured(packageName: WasmPackage): boolean {
-    if (!EXTERNAL_ENGINES_ENABLED) return false;
+    if (!EXTERNAL_ENGINES_ENABLED) {
+      return packageName === 'cpdf' && !!this.getEnvDefault(packageName);
+    }
     return !!(this.config[packageName] || this.getEnvDefault(packageName));
   }
 

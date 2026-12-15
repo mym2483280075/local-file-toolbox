@@ -199,7 +199,7 @@ async function convertCbzToPdf(file: File): Promise<Blob> {
   }
 
   const pdfBytes = await pdfDoc.save();
-  return new Blob([pdfBytes.buffer as ArrayBuffer], {
+  return new Blob([pdfBytes.slice().buffer as ArrayBuffer], {
     type: 'application/pdf',
   });
 }
